@@ -1,5 +1,4 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { flushSync } from "react-dom";
 import { translations, type Lang } from "@/data/i18n";
 import { withBase } from "@/lib/utils";
 
@@ -11,11 +10,11 @@ export interface ToastItem {
 }
 
 // ---------- Language Store ----------
-// Each language has its own URL: "/" is Russian, "/en/" is English. The server
-// renders the page in its URL's language, and hydration starts from the same
-// value (read back from <html lang>), so crawlers and users get real content.
+// Each language has its own static page: "/" is Russian, "/en/" is English
+// (same for projects/…). The URL alone decides the language; switching loads
+// the other page, so canonical, title, meta and every line of text always
+// match a page the server actually rendered.
 let ssrLang: Lang = "ru";
-const langListeners = new Set<() => void>();
 let langInitialized = false;
 
 function pageLang(): Lang {
@@ -23,16 +22,14 @@ function pageLang(): Lang {
   return document.documentElement.lang === "en" ? "en" : "ru";
 }
 
-let currentLang: Lang = pageLang();
-const hydrationLang: Lang = currentLang;
+const currentLang: Lang = pageLang();
 
 /** Server only: set the language the current page is rendered in. */
 export function setSSRLang(lang: Lang) {
   ssrLang = lang;
-  currentLang = lang;
 }
 
-/** Path of the page for a language, e.g. "/diorhc/" or "/diorhc/en/". */
+/** Path of the home page for a language, e.g. "/diorhc/" or "/diorhc/en/". */
 export function langPath(lang: Lang): string {
   return withBase(lang === "en" ? "en/" : "");
 }
@@ -43,78 +40,54 @@ function normalizeLang(val: string | null | undefined): Lang | null {
   return base === "en" ? "en" : base === "ru" ? "ru" : null;
 }
 
-function syncDocumentMeta(lang: Lang) {
-  if (typeof document === "undefined") return;
-  document.documentElement.lang = lang;
-  const meta = translations[lang].meta;
-  document.title = meta.title;
-  const descEl = document.querySelector('meta[name="description"]');
-  if (descEl) descEl.setAttribute("content", meta.description);
-  const ogTitle = document.querySelector('meta[property="og:title"]');
-  if (ogTitle) ogTitle.setAttribute("content", meta.title);
-  const ogDesc = document.querySelector('meta[property="og:description"]');
-  if (ogDesc) ogDesc.setAttribute("content", meta.description);
-}
-
-// Keep the address bar on the URL of the language being shown.
-function syncUrl(lang: Lang) {
-  if (typeof window === "undefined") return;
-  const url = new URL(window.location.href);
-  url.searchParams.delete("lang");
-  url.pathname = langPath(lang);
-  if (url.href !== window.location.href) {
-    window.history.replaceState(window.history.state, "", url);
-  }
-}
-
-/**
- * Subpages (projects/…) are plain Astro HTML in one language: there the URL
- * decides the language and switching loads the other page (<html data-lang-fixed>).
- */
-function isLangFixed(): boolean {
-  return (
-    typeof document !== "undefined" &&
-    document.documentElement.hasAttribute("data-lang-fixed")
+/** The other-language URL of this page, from its <link rel="alternate">. */
+function alternatePath(lang: Lang): string | null {
+  const link = document.querySelector<HTMLLinkElement>(
+    `link[rel="alternate"][hreflang="${lang}"]`
   );
+  return link ? new URL(link.href).pathname : null;
 }
 
+function goToLang(lang: Lang, replace = false) {
+  const path = alternatePath(lang);
+  if (!path) return;
+  try {
+    sessionStorage.setItem("vt_nav", "lang");
+  } catch {
+    /* ignore */
+  }
+  const target = path + window.location.hash;
+  if (replace) window.location.replace(target);
+  else window.location.assign(target);
+}
+
+// Old links with ?lang=en keep working: they forward to that language's page.
 function initLangFromClient() {
   if (langInitialized || typeof window === "undefined") return;
   langInitialized = true;
-  if (isLangFixed()) return;
-  // Only an explicit choice overrides the URL: ?lang= or a language the
-  // visitor picked earlier. No browser-language guessing, so a crawler with an
-  // English locale still sees the Russian page as Russian.
   const paramLang = normalizeLang(
     new URLSearchParams(window.location.search).get("lang")
   );
-  let stored: Lang | null = null;
-  try {
-    stored = normalizeLang(localStorage.getItem("lang"));
-  } catch {
-    stored = null;
-  }
-  const chosen = paramLang ?? stored ?? currentLang;
-  if (chosen !== currentLang) {
-    currentLang = chosen;
-    syncDocumentMeta(chosen);
-    langListeners.forEach((cb) => cb());
-  }
-  syncUrl(chosen);
+  if (paramLang && paramLang !== currentLang) goToLang(paramLang, true);
 }
 
-export function setLang(next: Lang) {
-  currentLang = next;
-  if (typeof window !== "undefined") {
-    syncDocumentMeta(next);
-    syncUrl(next);
-    try {
-      localStorage.setItem("lang", next);
-    } catch {
-      /* ignore */
-    }
-  }
-  langListeners.forEach((cb) => cb());
+/** Loads this page in the other language (the browser crossfades if it can). */
+export function toggleLang() {
+  if (typeof window === "undefined") return;
+  goToLang(currentLang === "ru" ? "en" : "ru");
+}
+
+export function useLang(): Lang {
+  useEffect(() => {
+    initLangFromClient();
+  }, []);
+  // Fixed for the page's lifetime: the server value, then <html lang>.
+  return typeof document === "undefined" ? ssrLang : currentLang;
+}
+
+export function useT() {
+  const lang = useLang();
+  return translations[lang];
 }
 
 type DocWithVT = Document & {
@@ -123,58 +96,6 @@ type DocWithVT = Document & {
     finished: Promise<void>;
   };
 };
-
-/** Switches language with a short crossfade of the whole page. */
-export async function toggleLang() {
-  const next: Lang = currentLang === "ru" ? "en" : "ru";
-  if (typeof document === "undefined") return setLang(next);
-  if (isLangFixed()) {
-    const alt = document.querySelector<HTMLLinkElement>(
-      `link[rel="alternate"][hreflang="${next}"]`
-    );
-    try {
-      localStorage.setItem("lang", next);
-    } catch {
-      /* ignore */
-    }
-    if (alt) window.location.assign(new URL(alt.href).pathname + window.location.hash);
-    return;
-  }
-  const doc = document as DocWithVT;
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (!doc.startViewTransition || reduced) return setLang(next);
-
-  document.documentElement.classList.add("lang-fade");
-  // flushSync: every island re-renders inside the callback, so the "new"
-  // snapshot already holds the other language.
-  const transition = doc.startViewTransition(() => flushSync(() => setLang(next)));
-  // A hidden tab aborts the animation (the switch itself still happens).
-  transition.ready.catch(() => {});
-  try {
-    await transition.finished;
-  } finally {
-    document.documentElement.classList.remove("lang-fade");
-  }
-}
-
-export function useLang(): Lang {
-  useEffect(() => {
-    initLangFromClient();
-  }, []);
-  return useSyncExternalStore(
-    (cb) => {
-      langListeners.add(cb);
-      return () => langListeners.delete(cb);
-    },
-    () => currentLang,
-    () => (typeof document === "undefined" ? ssrLang : hydrationLang)
-  );
-}
-
-export function useT() {
-  const lang = useLang();
-  return translations[lang];
-}
 
 // ---------- Theme Store ----------
 let currentTheme: Theme = "dark";

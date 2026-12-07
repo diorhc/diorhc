@@ -8,17 +8,15 @@
   --bg-surface: rgba(24, 24, 27, 0.72);
   --glass-bg: rgba(24, 24, 27, 0.68);
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.26);
   --text-primary: #fafafa;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  --text-secondary: #bdbdc7;
+  --text-muted: #9898a6;
 
   --accent: #a3e635;
   --accent-fg: #09090b;
   --accent-soft: rgba(163, 230, 53, 0.14);
   --accent-border: rgba(163, 230, 53, 0.36);
-  --secondary: #38bdf8;
-  --secondary-soft: rgba(56, 189, 248, 0.14);
 
   --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.48);
@@ -39,22 +37,20 @@
 }
 
 [data-theme="light"] {
-  --bg-base: #fafafa;
+  --bg-base: #f4f5f6;
   --bg-elevated: #ffffff;
   --bg-surface: rgba(255, 255, 255, 0.88);
-  --glass-bg: rgba(255, 255, 255, 0.84);
+  --glass-bg: rgba(244, 245, 246, 0.84);
   --border-subtle: rgba(9, 9, 11, 0.08);
-  --border-strong: rgba(9, 9, 11, 0.16);
+  --border-strong: rgba(9, 9, 11, 0.26);
   --text-primary: #09090b;
   --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --text-muted: #5f5f68;
 
-  --accent: #4d7c0f;
+  --accent: #3f680c;
   --accent-fg: #ffffff;
-  --accent-soft: rgba(77, 124, 15, 0.11);
-  --accent-border: rgba(77, 124, 15, 0.32);
-  --secondary: #0284c7;
-  --secondary-soft: rgba(2, 132, 199, 0.11);
+  --accent-soft: rgba(63, 104, 12, 0.11);
+  --accent-border: rgba(63, 104, 12, 0.34);
 
   --shadow-sm: 0 4px 14px rgba(9, 9, 11, 0.06);
   --shadow-md: 0 14px 32px rgba(9, 9, 11, 0.08);
@@ -80,7 +76,6 @@
   --color-text-muted: var(--text-muted);
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
-  --color-secondary: var(--secondary);
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
   --font-mono: var(--font-mono);
@@ -124,41 +119,77 @@
   font-feature-settings: "tnum" 1;
 }
 
-.gradient-text {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--secondary) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Ambient architectural grid background on body::before (never occludes clicks) */
+/* Clean architectural hairline grid masked softly above the z-0 WebGL world (never occludes clicks) */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
   pointer-events: none;
   background-image:
-    radial-gradient(600px circle at 8% 8%, var(--accent-soft), transparent 65%),
-    radial-gradient(520px circle at 92% 88%, var(--secondary-soft), transparent 65%),
     linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
     linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
-  opacity: 0.75;
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
+  opacity: 0.55;
 }
 
-/* View Transitions radial theme ripple */
-::view-transition-old(root),
-::view-transition-new(root) {
+/* Subtle machined 1px top-edge highlight on Bento surfaces */
+.card-rim {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text-primary) 7%, transparent),
+    var(--shadow-sm);
+}
+
+/* Cursor-tracking subtle surface sheen on Bento cards (uses --mx / --my CSS vars) */
+.bento-sheen {
+  position: relative;
+}
+.bento-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+  background: radial-gradient(
+    380px circle at var(--mx, 50%) var(--my, 0%),
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent 65%
+  );
+}
+.bento-sheen:hover::after {
+  opacity: 1;
+}
+
+/* Subtle entrance motion that keeps LCP opacity at 1 */
+@keyframes hero-enter {
+  from {
+    transform: translateY(10px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.hero-enter {
+  animation: hero-enter 0.48s var(--ease-out) both;
+}
+
+/* View Transitions radial theme ripple (same-document, scoped to the class
+   so it does not override the page-to-page crossfade below) */
+.theme-ripple::view-transition-old(root),
+.theme-ripple::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
 
-::view-transition-old(root) {
+.theme-ripple::view-transition-old(root) {
   z-index: 1;
 }
 
-::view-transition-new(root) {
+.theme-ripple::view-transition-new(root) {
   z-index: 999;
 }
 
@@ -175,7 +206,7 @@ body::before {
   animation: ripple-expand 0.72s var(--ease-out);
 }
 
-/* Language switch: the old text fades out as the new one fades in */
+/* Page-to-page crossfade & shared-element morphing (RU <-> EN, project pages) */
 @keyframes vt-fade-out {
   to {
     opacity: 0;
@@ -186,11 +217,61 @@ body::before {
     opacity: 0;
   }
 }
-.lang-fade::view-transition-old(root) {
-  animation: vt-fade-out 160ms var(--ease-out) both;
+@keyframes vt-slide-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
 }
-.lang-fade::view-transition-new(root) {
-  animation: vt-fade-in 240ms var(--ease-out) both;
+@keyframes vt-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+@keyframes vt-slide-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+@keyframes vt-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 380ms;
+    animation-timing-function: var(--ease-out);
+  }
+
+  html:active-view-transition-type(lang)::view-transition-old(root) {
+    animation: vt-fade-out 180ms var(--ease-out) both;
+  }
+  html:active-view-transition-type(lang)::view-transition-new(root) {
+    animation: vt-fade-in 220ms var(--ease-out) both;
+  }
+
+  html:active-view-transition-type(project-next)::view-transition-old(root) {
+    animation: vt-slide-out-left 300ms var(--ease-out) both;
+  }
+  html:active-view-transition-type(project-next)::view-transition-new(root) {
+    animation: vt-slide-in-right 320ms var(--ease-out) both;
+  }
+
+  html:active-view-transition-type(project-prev)::view-transition-old(root) {
+    animation: vt-slide-out-right 300ms var(--ease-out) both;
+  }
+  html:active-view-transition-type(project-prev)::view-transition-new(root) {
+    animation: vt-slide-in-left 320ms var(--ease-out) both;
+  }
 }
 
 /* Small loops inside the project mocks (rest under reduced motion below) */
@@ -203,20 +284,169 @@ body::before {
   animation: caret-blink 1.1s steps(1) infinite;
 }
 
-@keyframes typing-dot {
+/* Hide floating chrome during Act 0 centerpiece opening; reveal smoothly on scroll */
+.cinema-chrome {
+  transition: opacity 420ms var(--ease-out), filter 420ms var(--ease-out);
+}
+html[data-cinema-stage="act0"] .cinema-chrome {
+  opacity: 0 !important;
+  filter: blur(4px);
+  pointer-events: none !important;
+}
+html[data-cinema-stage="act0"] .cinema-act1 {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Pure-CSS 0ms Titanium Gyro Orbit pre-WebGL boot loader; implodes on worldReady */
+.boot-orbit {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.45);
+  filter: blur(6px);
+  transition:
+    opacity 320ms var(--ease-out),
+    transform 420ms var(--ease-out),
+    filter 320ms var(--ease-out);
+}
+html[data-cinema-stage="act0"]:not([data-world-ready="true"]) .boot-orbit {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+.boot-orbit-stage {
+  width: 112px;
+  height: 112px;
+}
+.boot-orbit-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.boot-orbit-ring-outer {
+  fill: none;
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+.boot-orbit-arc-outer {
+  fill: none;
+  stroke: var(--accent-border);
+  stroke-width: 1.5;
+  stroke-dasharray: 82 245;
+  stroke-linecap: round;
+}
+.boot-orbit-ring-inner {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 6;
+}
+.boot-orbit-sat {
+  fill: var(--accent);
+}
+.boot-orbit-sat-sub {
+  fill: var(--text-secondary);
+}
+.boot-orbit-core {
+  fill: var(--accent);
+  animation: orbit-pulse 1.4s ease-in-out infinite;
+}
+.boot-orbit-spin-cw {
+  transform-origin: 60px 60px;
+  animation: orbit-cw 2.2s linear infinite;
+}
+.boot-orbit-spin-ccw {
+  transform-origin: 60px 60px;
+  animation: orbit-ccw 3.1s linear infinite;
+}
+@keyframes orbit-cw {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes orbit-ccw {
+  from {
+    transform: rotate(-28deg);
+  }
+  to {
+    transform: rotate(-388deg);
+  }
+}
+@keyframes orbit-pulse {
   0%,
-  60%,
   100% {
-    transform: translateY(0);
     opacity: 0.45;
   }
-  30% {
-    transform: translateY(-3px);
+  50% {
     opacity: 1;
   }
 }
-.typing-dot {
-  animation: typing-dot 1.2s ease-in-out infinite;
+
+/* SVG circuit pulse animation for active constellation wires in #skills */
+@keyframes circuit-flow {
+  from {
+    stroke-dashoffset: 52;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.circuit-pulse {
+  animation: circuit-flow 1.35s linear infinite;
+}
+
+/* Soft horizontal edge mask for the kinetic review marquee in #reviews */
+.marquee-edge-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 4%,
+    #000 96%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 4%,
+    #000 96%,
+    transparent 100%
+  );
+}
+@media (min-width: 768px) {
+  .marquee-edge-mask {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 8%,
+      #000 92%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 8%,
+      #000 92%,
+      transparent 100%
+    );
+  }
+}
+
+/* Hide native OS pointer when desktop fine-pointer custom cursor is active */
+html[data-custom-cursor="true"],
+html[data-custom-cursor="true"] * {
+  cursor: none !important;
+}
+html[data-custom-cursor="true"] input,
+html[data-custom-cursor="true"] textarea,
+html[data-custom-cursor="true"] select,
+html[data-custom-cursor="true"] [contenteditable="true"] {
+  cursor: text !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

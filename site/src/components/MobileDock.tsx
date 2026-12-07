@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Box, Cpu, Home, Layers, MessageSquareQuote, User } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
+import { type PageSectionId, detectActiveSection } from "@/lib/activeSection";
 import { useT } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -20,24 +21,28 @@ export function MobileDock() {
   const [active, setActive] = useState<SectionId>("home");
 
   useEffect(() => {
-    const els = ITEMS.map((item) => document.getElementById(item.id)).filter(
-      Boolean
-    ) as HTMLElement[];
-    if (!els.length) return;
+    let ticking = false;
+    const sync = () => {
+      ticking = false;
+      const next = detectActiveSection() as PageSectionId;
+      setActive((prev) => (prev === next ? prev : next));
+    };
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActive(entry.target.id as SectionId);
-          }
-        });
-      },
-      { threshold: 0.35 }
-    );
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(sync);
+      }
+    };
 
-    els.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    sync();
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, []);
 
   const scrollTo = (id: SectionId) => {
@@ -48,7 +53,7 @@ export function MobileDock() {
   return (
     <MotionConfig reducedMotion="user">
     <nav
-      className="fixed bottom-3.5 left-1/2 z-40 flex w-[min(96vw,480px)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-[var(--border-strong)] bg-[var(--glass-bg)] p-1.5 shadow-[var(--shadow-lg)] backdrop-blur-xl lg:hidden"
+      className="cinema-chrome fixed bottom-3.5 left-1/2 z-40 flex w-[min(96vw,480px)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-[var(--border-strong)] bg-[var(--glass-bg)] p-1.5 shadow-[var(--shadow-lg)] backdrop-blur-xl lg:hidden"
       aria-label={t.ui.mobileNav}
     >
       {ITEMS.map(({ id, Icon }) => {

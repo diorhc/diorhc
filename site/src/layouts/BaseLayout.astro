@@ -25,9 +25,7 @@ const pageUrls: Record<Lang, string> = {
   ru: `${siteUrl}${path}`,
   en: `${siteUrl}en/${path}`,
 };
-// Subpages are static Astro HTML: the language switch must load the other
-// URL instead of re-rendering islands in place (see store.ts).
-const fixedLang = path !== "";
+
 const canonicalUrl = pageUrls[lang];
 const ogLocale = lang === "en" ? "en_US" : "ru_RU";
 const ogLocaleAlt = lang === "en" ? "ru_RU" : "en_US";
@@ -47,8 +45,8 @@ const jsonLd = {
         "https://greasyfork.org/ru/users/1473734-diorhc",
         "https://boosty.to/diore",
       ],
-      jobTitle: "Full-Stack Developer & Script Author",
-      knowsAbout: ["JavaScript", "TypeScript", "Python", "Rust", "Astro", "React"],
+      jobTitle: "Developer & Script Author",
+      knowsAbout: ["JavaScript", "TypeScript", "Python", "Rust", "Tauri", "Astro", "React"],
     },
     ...(schema ?? [
       {
@@ -75,14 +73,14 @@ const jsonLd = {
 ---
 
 <!doctype html>
-<html lang={lang} data-theme="dark" data-lang-fixed={fixedLang ? "" : undefined}>
+<html lang={lang} data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <meta
       name="keywords"
-      content="diorhc, developer, JavaScript, TypeScript, Python, Rust, UserScript, Telegram Bot, Astro, portfolio"
+      content="diorhc, developer, JavaScript, TypeScript, Python, Rust, Tauri, Desktop App, UserScript, Astro, portfolio"
     />
     <meta name="author" content="Dior E (diorhc)" />
     <meta name="theme-color" content="#09090b" />
@@ -119,10 +117,63 @@ const jsonLd = {
     <Font cssVariable="--font-space-grotesk" preload />
     <Font cssVariable="--font-jetbrains-mono" />
     <Font cssVariable="--font-doto" />
+    {path === "" && (
+      <link
+        rel="preload"
+        as="fetch"
+        href={withBase("models/memoji.glb")}
+        crossorigin="anonymous"
+      />
+    )}
 
     <title>{title}</title>
 
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
+    <!-- Page-to-page view transitions: tag navigation types (lang / project-prev /
+         project-next) and quiet skipped-animation promise rejections. -->
+    <script is:inline>
+      (function () {
+        function quiet(e) {
+          var vt = e && e.viewTransition;
+          if (!vt) return;
+          [vt.ready, vt.finished, vt.updateCallbackDone].forEach(function (p) {
+            if (p && p.catch) p.catch(function () {});
+          });
+        }
+        document.addEventListener(
+          "click",
+          function (ev) {
+            var a = ev.target && ev.target.closest ? ev.target.closest("[data-vt-type]") : null;
+            if (a) {
+              try {
+                sessionStorage.setItem("vt_nav", a.getAttribute("data-vt-type") || "");
+              } catch (err) {}
+            }
+          },
+          true
+        );
+        window.addEventListener("pageswap", function (e) {
+          quiet(e);
+          var vt = e && e.viewTransition;
+          if (!vt || !vt.types) return;
+          try {
+            var t = sessionStorage.getItem("vt_nav");
+            if (t) vt.types.add(t);
+          } catch (err) {}
+        });
+        window.addEventListener("pagereveal", function (e) {
+          quiet(e);
+          var vt = e && e.viewTransition;
+          var t = "";
+          try {
+            t = sessionStorage.getItem("vt_nav") || "";
+            sessionStorage.removeItem("vt_nav");
+          } catch (err) {}
+          if (t && vt && vt.types) vt.types.add(t);
+        });
+      })();
+    </script>
 
     <!-- Anti-FOUC Theme Init -->
     <script is:inline>
@@ -136,11 +187,26 @@ const jsonLd = {
           document.documentElement.setAttribute("data-theme", theme);
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {
-            meta.setAttribute("content", theme === "light" ? "#fafafa" : "#09090b");
+            meta.setAttribute("content", theme === "light" ? "#f4f5f6" : "#09090b");
           }
         } catch (e) {}
       })();
     </script>
+
+    {path === "" && (
+      <script is:inline>
+        (function () {
+          try {
+            var reduced =
+              window.matchMedia &&
+              window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (!reduced && !window.location.hash && window.scrollY < 40) {
+              document.documentElement.dataset.cinemaStage = "act0";
+            }
+          } catch (e) {}
+        })();
+      </script>
+    )}
   </head>
   <body>
     <a

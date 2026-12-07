@@ -10,14 +10,15 @@ export interface ProjectLink {
  */
 export type ProjectMedia =
   | { kind: "image"; dark: string; light: string }
-  | { kind: "ytdl-ui" }
-  | { kind: "bot-chat" };
+  | { kind: "ytdl-ui" };
 
 export interface ProjectItem {
-  id: "youtube-plus" | "telegram-plus" | "ytdl" | "myport-bot";
+  id: "youtube-plus" | "telegram-plus" | "ytdl" | "discord-plus";
   title: string;
   media: ProjectMedia;
   repoName?: string;
+  /** Announced, not released: a "Soon" card with no links and no project page. */
+  soon?: boolean;
   bentoClass: string;
   badge: { ru: string; en: string };
   summary: { ru: string; en: string };
@@ -134,34 +135,45 @@ export const PROJECTS: ProjectItem[] = [
     ],
   },
   {
-    id: "myport-bot",
-    title: "MyPort Bot",
-    media: { kind: "bot-chat" },
+    id: "discord-plus",
+    title: "Discord +",
+    media: {
+      kind: "image",
+      dark: "projects/discord-dark.webp",
+      light: "projects/discord-light.webp",
+    },
+    // Repo diorhc/DCP is not public yet: stars and releases appear by
+    // themselves on the first build after it is published.
+    repoName: "DCP",
+    soon: true,
     bentoClass: "md:col-span-7",
-    badge: { ru: "Telegram Bot", en: "Telegram Bot" },
+    badge: { ru: "Desktop App", en: "Desktop App" },
     summary: {
-      ru: "Асинхронный Telegram-бот для автоматизации повседневных задач, обратной связи и интерактивного взаимодействия.",
-      en: "Asynchronous Telegram bot engineered for task automation, direct feedback, and responsive user workflows.",
+      ru: "Кастомный десктоп-клиент Discord на Rust и Tauri.",
+      en: "A custom Discord desktop client built with Rust and Tauri.",
     },
     features: {
       ru: [
-        "Асинхронная архитектура на Python + asyncio",
-        "Мгновенный отклик на команды и inline-сценарии",
-        "Прямой канал связи с автором в Telegram",
+        "Нативная оболочка Tauri v2 без тяжёлого Electron",
+        "Встроенная кастомизация тем и компактный layout",
+        "Движок расширений для пользовательских скриптов",
       ],
       en: [
-        "Asynchronous architecture built with Python + asyncio",
-        "Responsive command handling and interactive flows",
-        "Direct feedback bridge via Telegram",
+        "Native Tauri v2 shell without Electron overhead",
+        "Built-in theme customization and compact layout",
+        "Plugin hook system for custom user scripts",
       ],
     },
-    tech: ["Python", "asyncio", "Telegram Bot API"],
+    tech: ["Rust", "Tauri"],
     links: [
       {
-        label: { ru: "Открыть бота", en: "Try Bot" },
-        href: "https://t.me/bydiore_bot",
-        variant: "primary",
+        label: { ru: "Следить в Discord", en: "Follow in Discord" },
+        href: "https://discord.gg/nf7fXSMr2",
+        variant: "secondary",
       },
     ],
   },
 ];
+
+/** Projects that have their own page (everything already released). */
+export const RELEASED_PROJECTS = PROJECTS.filter((p) => !p.soon);

@@ -6,10 +6,37 @@ import tailwindcss from "@tailwindcss/vite";
 // no render-blocking request to Google, only the weights and subsets in use.
 const google = fontProviders.google();
 
+function rootRedirectMiddleware(req, res, next) {
+  const rawUrl = req.originalUrl || req.url || "";
+  if (rawUrl === "/" || rawUrl.startsWith("/?")) {
+    const query = rawUrl.slice(1);
+    res.statusCode = 302;
+    res.setHeader("Location", `/diorhc/${query}`);
+    res.end();
+    return;
+  }
+  next();
+}
+
+const redirectRootToBase = {
+  name: "redirect-root-to-base",
+  configureServer(server) {
+    return () => {
+      server.middlewares.stack.unshift({
+        route: "",
+        handle: rootRedirectMiddleware,
+      });
+    };
+  },
+};
+
 export default defineConfig({
   site: "https://diorhc.github.io",
   base: "/diorhc",
   output: "static",
+  server: {
+    allowedHosts: true,
+  },
   integrations: [react()],
   fonts: [
     {
@@ -50,6 +77,9 @@ export default defineConfig({
     },
   ],
   vite: {
-    plugins: [tailwindcss()],
+    server: {
+      allowedHosts: true,
+    },
+    plugins: [tailwindcss(), redirectRootToBase],
   },
 });

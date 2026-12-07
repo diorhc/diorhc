@@ -49,19 +49,31 @@ export interface ReleaseInfo {
   summary: string;
 }
 
+/**
+ * The first meaningful lines of release notes as plain text. Works line by
+ * line and only strips Markdown *markers*, so names like ytdl-v2-<tag>.zip or
+ * launcher_termux.sh survive intact; headings and GitHub boilerplate are skipped.
+ */
 function plainSummary(body: string | null | undefined): string {
-  const text = (body ?? "")
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    // GitHub's generated boilerplate and bare links say nothing on their own
-    .replace(/\*{0,2}Full Changelog\*{0,2}:?\s*\S+/gi, " ")
-    .replace(/What's Changed/gi, " ")
-    .replace(/https?:\/\/\S+/g, " ")
-    .replace(/(?:#\d+[,\s]*){2,}/g, " ")
-    .replace(/[#>*_`~|-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const lines = (body ?? "")
+    .replace(/```[\s\S]*?```/g, "\n")
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*#{1,6}\s/.test(line)) // headings only label sections
+    .map((line) =>
+      line
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/\*{0,2}Full Changelog\*{0,2}:?\s*\S+/gi, " ")
+        .replace(/What's Changed/gi, " ")
+        .replace(/https?:\/\/\S+/g, " ")
+        .replace(/(?:#\d+[,\s]*){2,}/g, " ")
+        .replace(/^\s*(?:[-*+]|\d+\.|>)\s+/, "") // list bullet / quote marker
+        .replace(/\*\*|__|~~|`/g, "") // emphasis and code markers, not the text
+        .replace(/\s+/g, " ")
+        .trim()
+    )
+    .filter((line) => /[\p{L}\p{N}]/u.test(line));
+  const text = lines.slice(0, 3).join(" · ");
   return text.length > 180 ? `${text.slice(0, 177).trimEnd()}…` : text;
 }
 

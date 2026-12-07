@@ -2,7 +2,7 @@
 // the About counter and the Reviews bar read the same JSON.
 export const GF_SCRIPT_IDS = [537017, 537433] as const;
 
-const CACHE_KEY = "gf_stats_v1_537017_537433";
+const CACHE_KEY = "gf_stats_v2_537017_537433";
 const CACHE_TTL_MS = 12 * 3600 * 1000;
 
 export interface GreasyForkStats {
@@ -37,26 +37,46 @@ function num(value: unknown): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-async function fetchScript(id: number): Promise<GreasyForkStats> {
+/** One script's stats, or null when its request failed (never zeros). */
+async function fetchScript(id: number): Promise<GreasyForkStats | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4500);
   try {
     const res = await fetch(`https://api.greasyfork.org/en/scripts/${id}.json`, {
       signal: controller.signal,
     });
-    if (!res.ok) return EMPTY;
+    if (!res.ok) return null;
     const data = (await res.json()) as Record<string, unknown>;
-    return {
+    const stats = {
       good: num(data.good_ratings),
       ok: num(data.ok_ratings),
       bad: num(data.bad_ratings),
       installs: num(data.total_installs),
     };
+    return stats.installs > 0 ? stats : null;
   } catch {
-    return EMPTY;
+    return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Both scripts summed, or null unless every request succeeded: a partial
+ * total must never pass (or be cached) as the full one.
+ */
+async function fetchAll(): Promise<GreasyForkStats | null> {
+  const list = await Promise.all(GF_SCRIPT_IDS.map(fetchScript));
+  if (list.some((s) => s === null)) return null;
+  return (list as GreasyForkStats[]).reduce<GreasyForkStats>(
+    (acc, s) => ({
+      good: acc.good + s.good,
+      ok: acc.ok + s.ok,
+      bad: acc.bad + s.bad,
+      installs: acc.installs + s.installs,
+    }),
+    EMPTY
+  );
 }
 
 let pending: Promise<GreasyForkStats | null> | null = null;
@@ -72,17 +92,8 @@ export function loadGreasyForkStats(): Promise<GreasyForkStats | null> {
     return pending;
   }
 
-  pending = Promise.all(GF_SCRIPT_IDS.map(fetchScript)).then((list) => {
-    const sum = list.reduce<GreasyForkStats>(
-      (acc, s) => ({
-        good: acc.good + s.good,
-        ok: acc.ok + s.ok,
-        bad: acc.bad + s.bad,
-        installs: acc.installs + s.installs,
-      }),
-      EMPTY
-    );
-    if (sum.installs <= 0) return null;
+  pending = fetchAll().then((sum) => {
+    if (!sum) return null;
     try {
       localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: sum }));
     } catch {
@@ -97,17 +108,6 @@ let buildPending: Promise<GreasyForkStats | null> | null = null;
 
 /** Build-time snapshot baked into the HTML; the client refreshes it later. */
 export function fetchGreasyForkStatsAtBuild(): Promise<GreasyForkStats | null> {
-  buildPending ??= Promise.all(GF_SCRIPT_IDS.map(fetchScript)).then((list) => {
-    const sum = list.reduce<GreasyForkStats>(
-      (acc, s) => ({
-        good: acc.good + s.good,
-        ok: acc.ok + s.ok,
-        bad: acc.bad + s.bad,
-        installs: acc.installs + s.installs,
-      }),
-      EMPTY
-    );
-    return sum.installs > 0 ? sum : null;
-  });
+  buildPending ??= fetchAll();
   return buildPending;
 }

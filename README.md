@@ -36,12 +36,19 @@
     media="(prefers-color-scheme: light)" srcset="assets/projects/telegram-light.webp"><img
     src="assets/projects/telegram-dark.webp" width="50%" align="top" alt="Telegram + — Extra tools for Telegram Web. Open the repository."></picture></a></div>
 
+<div align="center"><a href="https://diorhc.github.io/diorhc/DCP"><picture><source
+    media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/projects/discord-mobile-dark.webp"><source
+    media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/projects/discord-mobile-light.webp"><source
+    media="(prefers-color-scheme: dark)" srcset="assets/projects/discord-dark.webp"><source
+    media="(prefers-color-scheme: light)" srcset="assets/projects/discord-light.webp"><img
+    src="assets/projects/discord-dark.webp" width="100%" align="top" alt="Discord + — Custom Discord client on Rust & Tauri. Soon."></picture></a></div>
+
 <div align="center"><a href="https://diorhc.github.io/diorhc/"><picture><source
     media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/contacts/site-mobile-dark.svg"><source
     media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/contacts/site-mobile-light.svg"><source
     media="(prefers-color-scheme: dark)" srcset="assets/contacts/site-dark.svg"><source
     media="(prefers-color-scheme: light)" srcset="assets/contacts/site-light.svg"><img
-    src="assets/contacts/site-dark.svg" width="25%" align="top" alt="Site"></picture></a><!--
+    src="assets/contacts/site-dark.svg" width="25%" align="top" alt="Site — Interactive 3D Portfolio"></picture></a><!--
 --><a href="https://discord.gg/nf7fXSMr2"><picture><source
     media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/contacts/discord-mobile-dark.svg"><source
     media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/contacts/discord-mobile-light.svg"><source

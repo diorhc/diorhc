@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { MotionConfig, motion } from "motion/react";
+import {
+  PAGE_SECTIONS as SECTIONS,
+  type PageSectionId as SectionId,
+  detectActiveSection,
+} from "@/lib/activeSection";
 import { useT } from "@/lib/store";
 import { cn } from "@/lib/utils";
-
-const SECTIONS = ["home", "about", "projects", "skills", "reviews", "contact"] as const;
-type SectionId = (typeof SECTIONS)[number];
 
 export function SideNav() {
   const t = useT();
@@ -17,25 +19,18 @@ export function SideNav() {
     ) as HTMLElement[];
     if (!els.length) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActive(entry.target.id as SectionId);
-          }
-        });
-      },
-      { threshold: 0.35 }
-    );
-
-    els.forEach((el) => observer.observe(el));
-
     let ticking = false;
     const computeProgress = () => {
       ticking = false;
+      const nextActive = detectActiveSection();
+      setActive((prev) => (prev === nextActive ? prev : nextActive));
+
       const anchorY = window.scrollY + window.innerHeight * 0.36;
       const tops = els.map((el) => el.offsetTop);
       const nextFills = tops.slice(0, -1).map((start, i) => {
+        if (nextActive === "contact" && i === tops.length - 2) {
+          return 100;
+        }
         const end = tops[i + 1] ?? start + window.innerHeight;
         const pct = Math.max(
           0,
@@ -58,7 +53,6 @@ export function SideNav() {
     computeProgress();
 
     return () => {
-      observer.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
@@ -73,7 +67,7 @@ export function SideNav() {
   return (
     <MotionConfig reducedMotion="user">
     <aside
-      className="fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-4 lg:flex"
+      className="cinema-chrome fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-4 lg:flex"
       aria-label={t.ui.sectionNav}
     >
       <span
@@ -94,7 +88,7 @@ export function SideNav() {
                 aria-label={label}
                 title={label}
                 className={cn(
-                  "group relative flex h-5 w-5 items-center justify-center rounded-full border-2 border-transparent transition-colors cursor-pointer",
+                  "group relative flex h-6 w-6 items-center justify-center rounded-full border-2 border-transparent transition-colors cursor-pointer",
                   !isActive && "hover:border-[var(--border-strong)]"
                 )}
               >
@@ -124,7 +118,7 @@ export function SideNav() {
                   className="relative my-1.5 h-10 w-0.5 overflow-hidden rounded-full bg-[var(--border-subtle)]"
                 >
                   <span
-                    className="absolute inset-x-0 top-0 rounded-full bg-gradient-to-b from-[var(--accent)] to-[var(--secondary)]"
+                    className="absolute inset-x-0 top-0 rounded-full bg-[var(--accent)]"
                     style={{ height: `${fills[idx] ?? 0}%` }}
                   />
                 </span>

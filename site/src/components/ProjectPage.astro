@@ -1,12 +1,15 @@
 ---
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Copy, Star } from "lucide-react";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { UtilityBar } from "@/components/UtilityBar";
+import { SmoothScroll } from "@/components/SmoothScroll";
+import { IndustrialCursor } from "@/components/IndustrialCursor";
 import { SiteFooter } from "@/components/ContactHeaderAndLinks";
+import { ProjectDemo } from "@/components/ProjectDemo";
 import { ProjectMediaView } from "@/components/ProjectsBento";
 import { Badge } from "@/components/ui/badge";
 import { translations, type Lang } from "@/data/i18n";
-import { PROJECTS, type ProjectItem } from "@/data/projects";
+import { PROJECTS, RELEASED_PROJECTS, type ProjectItem } from "@/data/projects";
 import { fetchReleasesAtBuild, fetchRepoStarsAtBuild } from "@/lib/github";
 import { setSSRLang } from "@/lib/store";
 import { withBase } from "@/lib/utils";
@@ -33,14 +36,18 @@ const [stars, releases] = await Promise.all([
 ]);
 const starCount = project.repoName ? stars[project.repoName] ?? 0 : 0;
 
-const idx = PROJECTS.findIndex((p) => p.id === project.id);
-const next = PROJECTS[(idx + 1) % PROJECTS.length];
+const idx = RELEASED_PROJECTS.findIndex((p) => p.id === project.id);
+const prev =
+  RELEASED_PROJECTS[(idx - 1 + RELEASED_PROJECTS.length) % RELEASED_PROJECTS.length];
+const next = RELEASED_PROJECTS[(idx + 1) % RELEASED_PROJECTS.length];
+const prevHref = withBase(`${prefix(lang)}projects/${prev.id}/`);
 const nextHref = withBase(`${prefix(lang)}projects/${next.id}/`);
 
 const dateFmt = new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ru-RU", {
   day: "numeric",
   month: "long",
   year: "numeric",
+  timeZone: "UTC",
 });
 const builtAt = new Date().toISOString();
 
@@ -64,18 +71,44 @@ const schema = [
 ---
 
 <BaseLayout lang={lang} path={path} title={title} description={description} schema={schema}>
+  <SmoothScroll client:idle />
+  <IndustrialCursor client:idle />
   <UtilityBar client:load altHref={altHref} />
 
-  <main id="main-content" class="mx-auto w-full max-w-[920px] px-5 pb-20 pt-20 sm:px-7 sm:pt-24">
-    <a
-      href={homeHref}
-      class="group mb-8 inline-flex items-center gap-1.5 font-mono-code text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
-    >
-      <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-      {t.projects.back}
-    </a>
+  <main id="main-content" class="relative z-10 mx-auto w-full max-w-[1180px] px-5 pb-20 pt-20 sm:px-7 sm:pt-24">
+    <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
+      <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-mono-code text-xs text-[var(--text-muted)]">
+        <a
+          href={withBase(prefix(lang))}
+          class="transition-colors hover:text-[var(--accent)]"
+        >
+          diorhc
+        </a>
+        <span aria-hidden="true">/</span>
+        <a
+          href={homeHref}
+          class="transition-colors hover:text-[var(--accent)]"
+        >
+          {t.projects.back}
+        </a>
+        <span aria-hidden="true">/</span>
+        <span class="text-[var(--text-primary)]">{project.id}</span>
+      </nav>
 
-    <header class="mb-8">
+      <button
+        id="shareProjectBtn"
+        type="button"
+        data-copy-label={t.projects.shareLink}
+        data-copied-label={t.projects.copiedLink}
+        class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono-code text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] active:scale-95 cursor-pointer"
+      >
+        <Copy className="share-icon-copy h-3.5 w-3.5" aria-hidden="true" />
+        <Check className="share-icon-check hidden h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+        <span class="share-label">{t.projects.shareLink}</span>
+      </button>
+    </div>
+
+    <header class="mb-10 border-b border-[var(--border-subtle)] pb-8">
       <div class="mb-4 flex flex-wrap items-center gap-2">
         <Badge>{project.badge[lang]}</Badge>
         {
@@ -87,7 +120,10 @@ const schema = [
           )
         }
       </div>
-      <h1 class="font-display mb-3 text-4xl font-bold tracking-[-0.03em] sm:text-5xl">
+      <h1
+        style={`view-transition-name: project-title-${project.id}`}
+        class="font-display mb-3 w-fit text-4xl font-bold tracking-[-0.03em] sm:text-5xl"
+      >
         {project.title}
       </h1>
       <p class="max-w-2xl text-base text-[var(--text-secondary)] sm:text-lg">{description}</p>
@@ -116,14 +152,17 @@ const schema = [
 
     <div
       aria-hidden="true"
-      class="group relative mb-12 h-[220px] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)] shadow-[var(--shadow-sm)] sm:h-[340px]"
+      style={`view-transition-name: project-media-${project.id}`}
+      class="group relative mb-10 aspect-[960/404] w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-base)] shadow-[var(--shadow-sm)]"
     >
-      <ProjectMediaView media={project.media} lang={lang} />
+      <ProjectMediaView media={project.media} />
     </div>
+
+    <ProjectDemo client:idle projectId={project.id} />
 
     <div class="grid gap-10 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <section aria-labelledby="features-title">
-        <h2 id="features-title" class="font-display mb-4 text-xl font-bold tracking-tight">
+        <h2 id="features-title" class="font-sans mb-4 text-xl font-bold tracking-tight">
           {t.projects.keyFeatures}
         </h2>
         <ul class="space-y-3">
@@ -141,7 +180,7 @@ const schema = [
       </section>
 
       <section aria-labelledby="stack-title">
-        <h2 id="stack-title" class="font-display mb-4 text-xl font-bold tracking-tight">
+        <h2 id="stack-title" class="font-sans mb-4 text-xl font-bold tracking-tight">
           {t.projects.stack}
         </h2>
         <ul class="flex flex-wrap gap-2">
@@ -159,7 +198,7 @@ const schema = [
     {
       releases.length > 0 && (
         <section aria-labelledby="releases-title" class="mt-14">
-          <h2 id="releases-title" class="font-display mb-4 text-xl font-bold tracking-tight">
+          <h2 id="releases-title" class="font-sans mb-4 text-xl font-bold tracking-tight">
             {t.projects.releases}
           </h2>
           <ol class="divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
@@ -175,9 +214,11 @@ const schema = [
                     {release.tag}
                   </span>
                   <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-medium text-[var(--text-primary)]">
-                      {release.name}
-                    </span>
+                    {release.name !== release.tag && (
+                      <span class="block text-sm font-medium text-[var(--text-primary)]">
+                        {release.name}
+                      </span>
+                    )}
                     {release.summary && (
                       <span class="mt-0.5 block text-[13px] text-[var(--text-secondary)]">
                         {release.summary}
@@ -207,19 +248,79 @@ const schema = [
       )
     }
 
-    <a
-      href={nextHref}
-      class="group mt-14 flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-6 py-5 transition-all hover:-translate-y-0.5 hover:border-[var(--accent-border)]"
+    <nav
+      aria-label={t.projects.back}
+      class="mt-14 grid grid-cols-1 gap-3 sm:grid-cols-2"
     >
-      <span>
-        <span class="block font-mono-code text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-          {t.projects.nextProject}
+      <a
+        href={prevHref}
+        data-vt-type="project-prev"
+        class="group relative flex items-center gap-4 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-6 py-5 backdrop-blur-md transition-colors hover:border-[var(--accent-border)]"
+      >
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 origin-bottom scale-y-0 bg-[var(--accent)] transition-transform duration-300 ease-out group-hover:scale-y-100 group-focus-within:scale-y-100"
+        />
+        <ArrowLeft className="relative z-10 h-5 w-5 shrink-0 text-[var(--text-secondary)] transition-all duration-300 group-hover:-translate-x-1 group-hover:text-[var(--accent-fg)] group-focus-within:text-[var(--accent-fg)]" />
+        <span class="relative z-10 min-w-0">
+          <span class="block font-mono-code text-[11px] uppercase tracking-wider text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-fg)]/80 group-focus-within:text-[var(--accent-fg)]/80">
+            {t.projects.prevProject}
+          </span>
+          <span class="font-display block truncate text-xl font-bold tracking-tight text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-fg)] group-focus-within:text-[var(--accent-fg)]">
+            {prev.title}
+          </span>
         </span>
-        <span class="font-display text-xl font-bold tracking-tight">{next.title}</span>
-      </span>
-      <ArrowRight className="h-5 w-5 text-[var(--text-secondary)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--accent)]" />
-    </a>
+      </a>
+
+      <a
+        href={nextHref}
+        data-vt-type="project-next"
+        class="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 px-6 py-5 backdrop-blur-md transition-colors hover:border-[var(--accent-border)] sm:text-right"
+      >
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 origin-bottom scale-y-0 bg-[var(--accent)] transition-transform duration-300 ease-out group-hover:scale-y-100 group-focus-within:scale-y-100"
+        />
+        <span class="relative z-10 min-w-0 flex-1">
+          <span class="block font-mono-code text-[11px] uppercase tracking-wider text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent-fg)]/80 group-focus-within:text-[var(--accent-fg)]/80">
+            {t.projects.nextProject}
+          </span>
+          <span class="font-display block truncate text-xl font-bold tracking-tight text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-fg)] group-focus-within:text-[var(--accent-fg)]">
+            {next.title}
+          </span>
+        </span>
+        <ArrowRight className="relative z-10 h-5 w-5 shrink-0 text-[var(--text-secondary)] transition-all duration-300 group-hover:translate-x-1 group-hover:text-[var(--accent-fg)] group-focus-within:text-[var(--accent-fg)]" />
+      </a>
+    </nav>
   </main>
 
   <SiteFooter builtAt={builtAt} />
+
+  <script is:inline>
+    (function () {
+      var btn = document.getElementById("shareProjectBtn");
+      if (!btn) return;
+      var timer = 0;
+      btn.addEventListener("click", function () {
+        var url = window.location.href;
+        var label = btn.querySelector(".share-label");
+        var copyIcon = btn.querySelector(".share-icon-copy");
+        var checkIcon = btn.querySelector(".share-icon-check");
+        var done = function () {
+          if (label) label.textContent = btn.getAttribute("data-copied-label") || "Copied";
+          if (copyIcon) copyIcon.classList.add("hidden");
+          if (checkIcon) checkIcon.classList.remove("hidden");
+          window.clearTimeout(timer);
+          timer = window.setTimeout(function () {
+            if (label) label.textContent = btn.getAttribute("data-copy-label") || "Share";
+            if (copyIcon) copyIcon.classList.remove("hidden");
+            if (checkIcon) checkIcon.classList.add("hidden");
+          }, 1600);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(done).catch(function () {});
+        }
+      });
+    })();
+  </script>
 </BaseLayout>

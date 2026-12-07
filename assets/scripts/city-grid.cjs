@@ -106,18 +106,18 @@ const STOREY = 21; // px per height unit
 
 const THEMES = {
   dark: {
-    bg1: '#14181d', bg2: '#0c0f13', frame: '#2b3138', grid: '#3a424c',
-    top1: '#77808b', top2: '#434a53', left1: '#30363e', left2: '#1d2228',
-    right1: '#252b32', right2: '#15191e', edge: '#c3cbd4', edgeSoft: '#58616b',
-    window: '#262b32', windowEdge: '#3d444d', lime: '#c2ef1f', limeDeep: '#86a80f',
-    glow: '#b8f000', shadow: '#000000', shadowOpacity: 0.55,
+    bg1: '#141417', bg2: '#09090b', frame: '#27272a', grid: '#2e2e34',
+    top1: '#71717a', top2: '#3f3f46', left1: '#27272a', left2: '#18181b',
+    right1: '#202024', right2: '#111114', edge: '#d4d4d8', edgeSoft: '#52525b',
+    window: '#222227', windowEdge: '#3a3a42', lime: '#a3e635', limeDeep: '#65a30d',
+    glow: '#a3e635', shadow: '#000000', shadowOpacity: 0.55,
   },
   light: {
-    bg1: '#fbfbfc', bg2: '#eef0f3', frame: '#d6dae0', grid: '#c3c9d1',
-    top1: '#ffffff', top2: '#eceff3', left1: '#f4f6f8', left2: '#d9dee5',
-    right1: '#e3e7ec', right2: '#c7ced7', edge: '#3d4651', edgeSoft: '#9aa3ae',
-    window: '#d3d9e0', windowEdge: '#a9b2bd', lime: '#b8ea12', limeDeep: '#7ea300',
-    glow: '#c4f20f', shadow: '#55606d', shadowOpacity: 0.22,
+    bg1: '#ffffff', bg2: '#f4f5f6', frame: '#d4d4d8', grid: '#d4d4d8',
+    top1: '#ffffff', top2: '#f0f1f3', left1: '#f4f4f5', left2: '#dcdce0',
+    right1: '#e4e4e7', right2: '#cbcace', edge: '#3f3f46', edgeSoft: '#a1a1aa',
+    window: '#d4d4d8', windowEdge: '#a1a1aa', lime: '#65a30d', limeDeep: '#3f680c',
+    glow: '#84cc16', shadow: '#55606d', shadowOpacity: 0.2,
   },
 };
 

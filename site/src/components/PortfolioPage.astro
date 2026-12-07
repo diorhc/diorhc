@@ -7,6 +7,11 @@ import { SideNav } from "@/components/SideNav";
 import { MobileDock } from "@/components/MobileDock";
 import { ToastViewport } from "@/components/ToastViewport";
 import { ScrollChrome } from "@/components/ScrollChrome";
+import { GlobalWebGLWorld } from "@/components/GlobalWebGLWorld";
+import { SmoothScroll } from "@/components/SmoothScroll";
+import { ScrollScatterEngine } from "@/components/ScrollScatterEngine";
+import { IndustrialCursor } from "@/components/IndustrialCursor";
+import { TelemetryHud } from "@/components/TelemetryHud";
 import { HeroSection } from "@/components/HeroSection";
 import { AboutSection } from "@/components/AboutSection";
 import { ProjectsBento } from "@/components/ProjectsBento";
@@ -44,13 +49,34 @@ const builtAt = new Date().toISOString();
 ---
 
 <BaseLayout lang={lang}>
+  <GlobalWebGLWorld client:load />
+  <div id="titanium-boot-orbit" aria-hidden="true" class="boot-orbit">
+    <div class="boot-orbit-stage">
+      <svg viewBox="0 0 120 120" class="boot-orbit-svg">
+        <circle cx="60" cy="60" r="52" class="boot-orbit-ring-outer" />
+        <g class="boot-orbit-spin-cw">
+          <circle cx="60" cy="60" r="52" class="boot-orbit-arc-outer" />
+          <circle cx="60" cy="8" r="3.2" class="boot-orbit-sat" />
+        </g>
+        <g class="boot-orbit-spin-ccw">
+          <ellipse cx="60" cy="60" rx="34" ry="20" class="boot-orbit-ring-inner" />
+          <circle cx="94" cy="60" r="2.2" class="boot-orbit-sat-sub" />
+        </g>
+        <circle cx="60" cy="60" r="3" class="boot-orbit-core" />
+      </svg>
+    </div>
+  </div>
+  <SmoothScroll client:idle />
+  <ScrollScatterEngine client:idle />
+  <IndustrialCursor client:idle />
+  <TelemetryHud client:idle />
   <ScrollChrome client:idle />
   <UtilityBar client:load />
   <SideNav client:idle />
   <MobileDock client:idle />
   <ToastViewport client:idle />
 
-  <main id="main-content">
+  <main id="main-content" class="relative z-10 overflow-x-clip">
     <HeroSection client:load />
     <AboutSection
       client:idle
@@ -66,7 +92,7 @@ const builtAt = new Date().toISOString();
       aria-labelledby="contact-title"
       class="relative pt-20 pb-12 lg:pb-16"
     >
-      <div class="mx-auto w-full max-w-[920px] px-5 sm:px-7">
+      <div class="mx-auto w-full max-w-[1180px] px-5 sm:px-7">
         <ContactHeader client:idle />
         <!-- Hydrates UI immediately with active language, while Three.js loads via dynamic import() on scroll -->
         <VoxelGuestbook3D client:idle />

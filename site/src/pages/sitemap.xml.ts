@@ -1,12 +1,12 @@
 import type { APIRoute } from "astro";
-import { PROJECTS } from "@/data/projects";
+import { RELEASED_PROJECTS } from "@/data/projects";
 
 // Built from the page list, so new project pages are listed automatically.
 const SITE = "https://diorhc.github.io/diorhc/";
 
 export const GET: APIRoute = () => {
   const lastmod = new Date().toISOString().slice(0, 10);
-  const paths = ["", ...PROJECTS.map((p) => `projects/${p.id}/`)];
+  const paths = ["", ...RELEASED_PROJECTS.map((p) => `projects/${p.id}/`)];
 
   const urls = paths.flatMap((path) => {
     const ru = `${SITE}${path}`;
