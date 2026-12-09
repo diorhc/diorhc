@@ -252,7 +252,8 @@ function TelegramDemo({ lang }: { lang: "ru" | "en" }) {
     {
       initials: "AK",
       name: "Alexey K.",
-      preview: lang === "en" ? "Sent build notes for v2.4" : "Скинул заметки по релизу v2.4",
+      preview:
+        lang === "en" ? "Sent build notes for v2.4" : "Скинул заметки по релизу v2.4",
       unread: 2,
     },
     {
@@ -549,9 +550,7 @@ function YtdlDemo({ lang }: { lang: "ru" | "en" }) {
           <div className="mt-2 flex items-center justify-between font-mono-code text-[11px] text-[var(--text-muted)]">
             <span>
               {status === "idle" &&
-                (lang === "en"
-                  ? `Ready · ${format.label}`
-                  : `Готово · ${format.label}`)}
+                (lang === "en" ? `Ready · ${format.label}` : `Готово · ${format.label}`)}
               {status === "running" &&
                 (progress < 50
                   ? lang === "en"
@@ -561,9 +560,7 @@ function YtdlDemo({ lang }: { lang: "ru" | "en" }) {
                     ? "Muxing media…"
                     : "Сборка контейнера…")}
               {status === "done" &&
-                (lang === "en"
-                  ? `Complete · ${format.size}`
-                  : `Готово · ${format.size}`)}
+                (lang === "en" ? `Complete · ${format.size}` : `Готово · ${format.size}`)}
             </span>
             <span>{progress}%</span>
           </div>

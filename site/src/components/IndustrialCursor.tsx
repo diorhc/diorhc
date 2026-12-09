@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
+import { onFrame } from "@/lib/frame";
 
 type CursorState = "hidden" | "default" | "interactive" | "drag";
 
@@ -43,7 +44,6 @@ export function IndustrialCursor() {
     let targetY = -100;
     let curX = -100;
     let curY = -100;
-    let rafId = 0;
 
     const applyAttrs = () => {
       const nextState = visible ? state : "hidden";
@@ -91,6 +91,7 @@ export function IndustrialCursor() {
         state = nextState;
       }
       applyAttrs();
+      wake();
     };
 
     const onPointerDown = (e: PointerEvent) => {
@@ -113,12 +114,31 @@ export function IndustrialCursor() {
       applyAttrs();
     };
 
-    const tick = () => {
-      rafId = requestAnimationFrame(tick);
-      if (!visible || document.hidden) return;
+    // Write phase of the shared frame loop; sleeps once the ring caught up.
+    const tick = (): boolean => {
+      if (!visible || document.hidden) {
+        stopTick?.();
+        stopTick = null;
+        return false;
+      }
       curX += (targetX - curX) * 0.24;
       curY += (targetY - curY) * 0.24;
+      const settled = Math.abs(targetX - curX) < 0.05 && Math.abs(targetY - curY) < 0.05;
+      if (settled) {
+        curX = targetX;
+        curY = targetY;
+      }
       el.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0)`;
+      if (settled) {
+        stopTick?.();
+        stopTick = null;
+        return false;
+      }
+      return true;
+    };
+    let stopTick: (() => void) | null = null;
+    const wake = () => {
+      if (!stopTick) stopTick = onFrame("write", tick);
     };
 
     applyAttrs();
@@ -127,11 +147,10 @@ export function IndustrialCursor() {
     window.addEventListener("pointerup", onPointerUp, { passive: true });
     document.addEventListener("mouseleave", onDocLeave, { passive: true });
     window.addEventListener("blur", onDocLeave);
-    rafId = requestAnimationFrame(tick);
 
     return () => {
       delete document.documentElement.dataset.customCursor;
-      cancelAnimationFrame(rafId);
+      stopTick?.();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);

@@ -13,6 +13,8 @@ import { BrandIcon } from "@/components/ui/brand-icon";
 import { Magnetic } from "@/components/ui/magnetic";
 import { TextScramble } from "@/components/ui/text-scramble";
 import { CONTACTS } from "@/data/contacts";
+import { type FrameState, ensureFrameState, onFrame, onScrollFrame } from "@/lib/frame";
+import { playDragReset } from "@/lib/sound";
 import { useT } from "@/lib/store";
 import { cn, withBase } from "@/lib/utils";
 import {
@@ -117,7 +119,10 @@ function HeroMemojiSlot({
         )}
       />
 
-      <div ref={hintWrapRef} className="cinema-act1 pointer-events-none absolute inset-x-0 bottom-2 z-30">
+      <div
+        ref={hintWrapRef}
+        className="cinema-act1 pointer-events-none absolute inset-x-0 bottom-2 z-30"
+      >
         <div
           aria-hidden="true"
           className={cn(
@@ -212,7 +217,10 @@ export function HeroSection() {
         /* ignore */
       }
     },
-    onDoubleClick: () => resetHeroSpin(),
+    onDoubleClick: () => {
+      playDragReset();
+      resetHeroSpin();
+    },
   };
 
   useEffect(() => {
@@ -258,25 +266,23 @@ export function HeroSection() {
       el.style.filter = blur > 0.15 ? `blur(${blur.toFixed(1)}px)` : "none";
     };
 
-    const syncScrub = () => {
-      const reduced = Boolean(prefersReducedMotion) || worldFallback;
+    // Section height only changes with layout: measured in the read phase on
+    // layout changes instead of reading offsetHeight on every scroll frame.
+    let stickyDist = 1;
+    let cinemaAct0: boolean | null = null;
+    const measure = (s: FrameState) => {
       const homeEl = sectionRef.current;
-      const stickyDist = Math.max(
-        (homeEl?.offsetHeight ?? window.innerHeight * 2.25) - window.innerHeight,
-        window.innerHeight * 0.9
-      );
-      const intro = reduced
-        ? 1
-        : clamp(window.scrollY / Math.max(stickyDist * 0.72, 1), 0, 1);
+      stickyDist = Math.max((homeEl?.offsetHeight ?? s.vh * 2.25) - s.vh, s.vh * 0.9);
+    };
+
+    const syncScrub = (s: FrameState) => {
+      const reduced = Boolean(prefersReducedMotion) || worldFallback;
+      const sy = s.scrollY;
+      const intro = reduced ? 1 : clamp(sy / Math.max(stickyDist * 0.72, 1), 0, 1);
 
       const exit = reduced
         ? 0
-        : clamp(
-            (window.scrollY - stickyDist * 0.92) /
-              Math.max(window.innerHeight * 0.46, 280),
-            0,
-            1
-          );
+        : clamp((sy - stickyDist * 0.92) / Math.max(s.vh * 0.46, 280), 0, 1);
 
       const pBadge = smoothstep(0.24, 0.54, intro);
       const pTitle = smoothstep(0.32, 0.64, intro);
@@ -303,10 +309,14 @@ export function HeroSection() {
           reduced || intro >= 0.35 ? "none" : "auto";
       }
 
-      if (!reduced && intro < 0.42) {
-        document.documentElement.dataset.cinemaStage = "act0";
-      } else {
-        delete document.documentElement.dataset.cinemaStage;
+      const act0 = !reduced && intro < 0.42;
+      if (act0 !== cinemaAct0) {
+        cinemaAct0 = act0;
+        if (act0) {
+          document.documentElement.dataset.cinemaStage = "act0";
+        } else {
+          delete document.documentElement.dataset.cinemaStage;
+        }
       }
 
       const exitFade = reduced ? 1 : 1 - smoothstep(0.0, 0.36, exit);
@@ -318,8 +328,7 @@ export function HeroSection() {
       }
 
       if (hintWrapRef.current) {
-        const hintVis =
-          (reduced ? 1 : smoothstep(0.68, 0.92, intro)) * exitFade;
+        const hintVis = (reduced ? 1 : smoothstep(0.68, 0.92, intro)) * exitFade;
         hintWrapRef.current.style.opacity = hintVis.toFixed(3);
         hintWrapRef.current.style.transform =
           exitFade >= 0.995
@@ -332,24 +341,22 @@ export function HeroSection() {
       }
     };
 
-    let ticking = false;
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(() => {
-          ticking = false;
-          syncScrub();
-        });
-      }
-    };
+    // First paint must already show the right state (layout effect, no flash).
+    const s0 = ensureFrameState();
+    measure(s0);
+    syncScrub(s0);
 
-    syncScrub();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    let measuredVersion = s0.layoutVersion;
+    const stopRead = onFrame("read", (s) => {
+      if (s.layoutVersion === measuredVersion) return;
+      measuredVersion = s.layoutVersion;
+      measure(s);
+    });
+    const writer = onScrollFrame("write", syncScrub);
     return () => {
+      stopRead();
+      writer.stop();
       delete document.documentElement.dataset.cinemaStage;
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
     };
   }, [prefersReducedMotion, worldFallback]);
 
@@ -373,6 +380,15 @@ export function HeroSection() {
           ref={stageRef}
           className="sticky top-0 flex h-[100svh] w-full items-center overflow-hidden pt-20 pb-24 lg:py-28"
         >
+          {/* Act 0 scroll cue: the opening screen has no text, so say how to go on */}
+          <div
+            aria-hidden="true"
+            className="cinema-scroll-cue pointer-events-none absolute inset-x-0 bottom-8 z-30 mx-auto flex w-max flex-col items-center gap-2.5 font-mono-code text-[11px] uppercase tracking-[0.22em] text-[var(--text-muted)]"
+          >
+            <span>{t.hero.scrollPrompt}</span>
+            <span className="scroll-cue-line" />
+          </div>
+
           {/* Act 0 Centered 360-degree drag hit-zone over the centerpiece Memoji */}
           <div
             ref={centerDragRef}
@@ -392,10 +408,7 @@ export function HeroSection() {
                 ref={badgeRef}
                 className="cinema-act1 mb-4 inline-flex items-center gap-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 sm:mb-5 will-change-transform"
               >
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 bg-[var(--accent)]"
-                />
+                <span aria-hidden="true" className="h-1.5 w-1.5 bg-[var(--accent)]" />
                 <span className="font-dot text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
                   <TextScramble text={t.hero.badge} trigger="boot" durationMs={420} />
                 </span>
@@ -436,7 +449,12 @@ export function HeroSection() {
                     </Button>
                   </Magnetic>
                   <Magnetic className="w-full sm:w-auto">
-                    <Button asChild variant="secondary" size="lg" className="w-full sm:w-auto">
+                    <Button
+                      asChild
+                      variant="secondary"
+                      size="lg"
+                      className="w-full sm:w-auto"
+                    >
                       <a href="#contact">{t.hero.ctaContact}</a>
                     </Button>
                   </Magnetic>

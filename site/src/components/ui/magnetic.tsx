@@ -1,4 +1,9 @@
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+} from "react";
 import { useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 

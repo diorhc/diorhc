@@ -8,17 +8,6 @@ site/dist/
 site/.astro/
 worker/.wrangler/
 
-# Local Claude Code / editor tooling
-.claude/
-
-# Environment files
-.env
-.env.*
-!.env.example
-
-# Local archives / backups
-*.zip
-
 # OS & logs
 .DS_Store
 Thumbs.db

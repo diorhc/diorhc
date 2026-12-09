@@ -5,9 +5,8 @@
 async function fetchSingleRepoStars(repo: string): Promise<number> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
-  const token = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
-  ).process?.env?.GITHUB_TOKEN;
+  const token = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+    .process?.env?.GITHUB_TOKEN;
   try {
     const res = await fetch(`https://api.github.com/repos/diorhc/${repo}`, {
       signal: controller.signal,
@@ -83,9 +82,8 @@ const releaseCache = new Map<string, Promise<ReleaseInfo[]>>();
 export function fetchReleasesAtBuild(repo: string, limit = 5): Promise<ReleaseInfo[]> {
   const cached = releaseCache.get(repo);
   if (cached) return cached;
-  const token = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
-  ).process?.env?.GITHUB_TOKEN;
+  const token = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+    .process?.env?.GITHUB_TOKEN;
   const job = (async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);

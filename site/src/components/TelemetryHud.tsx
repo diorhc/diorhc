@@ -1,5 +1,10 @@
 import { useEffect, useRef } from "react";
-import { PAGE_SECTIONS, detectActiveSection } from "@/lib/activeSection";
+import {
+  PAGE_SECTIONS,
+  detectActiveSection,
+  getPageLayoutMetrics,
+} from "@/lib/activeSection";
+import { type FrameState, onScrollFrame } from "@/lib/frame";
 
 /**
  * Minimal bottom-left desktop telemetry HUD displaying active section index
@@ -12,31 +17,36 @@ export function TelemetryHud() {
   const barRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    let ticking = false;
-    const updateDepth = () => {
-      ticking = false;
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1
-      );
-      const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-      const formatted = `0${ratio.toFixed(2)}`;
+    let lastSec = "";
+    let lastFormatted = "";
+    let lastBar = -1;
+    let lastOverlaps: boolean | null = null;
 
-      if (secRef.current) {
-        const activeIdx = Math.max(0, PAGE_SECTIONS.indexOf(detectActiveSection()));
-        secRef.current.textContent = String(activeIdx).padStart(2, "0");
+    const updateDepth = (s: FrameState) => {
+      const { maxScroll, vh, footerTop } = getPageLayoutMetrics();
+      const sy = s.scrollY;
+      const ratio = Math.max(0, Math.min(1, sy / Math.max(maxScroll, 1)));
+      const formatted = `0${ratio.toFixed(2)}`;
+      const secText = String(
+        Math.max(0, PAGE_SECTIONS.indexOf(detectActiveSection()))
+      ).padStart(2, "0");
+      const overlapsFooter = footerTop - sy < vh - 12;
+
+      if (secRef.current && secText !== lastSec) {
+        lastSec = secText;
+        secRef.current.textContent = secText;
       }
-      if (depthRef.current) {
+      if (depthRef.current && formatted !== lastFormatted) {
+        lastFormatted = formatted;
         depthRef.current.textContent = formatted;
       }
-      if (barRef.current) {
-        barRef.current.style.transform = `scaleX(${ratio.toFixed(3)})`;
+      const bar = Math.round(ratio * 1000);
+      if (barRef.current && bar !== lastBar) {
+        lastBar = bar;
+        barRef.current.style.transform = `scaleX(${bar / 1000})`;
       }
-      if (innerRef.current) {
-        const footer = document.querySelector("footer");
-        const overlapsFooter = footer
-          ? footer.getBoundingClientRect().top < window.innerHeight - 12
-          : false;
+      if (innerRef.current && overlapsFooter !== lastOverlaps) {
+        lastOverlaps = overlapsFooter;
         innerRef.current.style.opacity = overlapsFooter ? "0" : "1";
         innerRef.current.style.transform = overlapsFooter
           ? "translate3d(0, 8px, 0)"
@@ -44,21 +54,7 @@ export function TelemetryHud() {
       }
     };
 
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(updateDepth);
-      }
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    updateDepth();
-
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
+    return onScrollFrame("write", updateDepth).stop;
   }, []);
 
   return (

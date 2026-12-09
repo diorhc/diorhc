@@ -34,8 +34,10 @@ import {
   type StackTool,
 } from "@/data/skills";
 import { useLang, useT } from "@/lib/store";
+import { playConstellationNote } from "@/lib/sound";
 import { cn, withBase } from "@/lib/utils";
 import { setWorldAccentShift, triggerWorldImpulse } from "@/lib/worldBridge";
+import { ScatterReady } from "@/components/ui/scatter-ready";
 
 type ProjectHubId = Exclude<StackProjectId, "all">;
 
@@ -151,7 +153,7 @@ export function SkillsGrid() {
   const hoveredTool: StackTool | null = useMemo(
     () =>
       hoveredToolId
-        ? STACK_TOOLS.find((item) => item.id === hoveredToolId) ?? null
+        ? (STACK_TOOLS.find((item) => item.id === hoveredToolId) ?? null)
         : null,
     [hoveredToolId]
   );
@@ -262,13 +264,15 @@ export function SkillsGrid() {
     if (prefersReducedMotion) return;
     const rect = el.getBoundingClientRect();
     const nx = ((rect.left + rect.width / 2) / Math.max(window.innerWidth, 1)) * 2 - 1;
-    const ny = -(((rect.top + rect.height / 2) / Math.max(window.innerHeight, 1)) * 2 - 1);
+    const ny = -(
+      ((rect.top + rect.height / 2) / Math.max(window.innerHeight, 1)) * 2 -
+      1
+    );
     triggerWorldImpulse(nx, ny, strength);
   };
 
   const handleFilterClick = (id: StackProjectId) => {
-    const next: StackProjectId =
-      selectedProject === id && id !== "all" ? "all" : id;
+    const next: StackProjectId = selectedProject === id && id !== "all" ? "all" : id;
     setSelectedProject(next);
     if (!prefersReducedMotion) {
       setWorldAccentShift(STACK_ACCENT_SHIFT[next] ?? 0);
@@ -281,6 +285,7 @@ export function SkillsGrid() {
     e: ReactPointerEvent<HTMLButtonElement>
   ) => {
     setHoveredHub(hubId);
+    playConstellationNote(PROJECT_HUBS.indexOf(hubId));
     if (!prefersReducedMotion) {
       setWorldAccentShift(STACK_ACCENT_SHIFT[hubId] ?? 0);
       fireImpulseFromEl(e.currentTarget, 0.45);
@@ -294,11 +299,10 @@ export function SkillsGrid() {
     }
   };
 
-  const handleToolEnter = (
-    toolId: string,
-    e: ReactPointerEvent<HTMLLIElement>
-  ) => {
+  const handleToolEnter = (toolId: string, e: ReactPointerEvent<HTMLLIElement>) => {
     setHoveredToolId(toolId);
+    const toolIdx = STACK_TOOLS.findIndex((item) => item.id === toolId);
+    playConstellationNote(toolIdx >= 0 ? toolIdx : 0);
     fireImpulseFromEl(e.currentTarget, 0.35);
   };
 
@@ -315,6 +319,7 @@ export function SkillsGrid() {
       aria-labelledby="skills-title"
       className="relative flex min-h-[100svh] items-center py-24"
     >
+      <ScatterReady />
       <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-7">
         <div data-scatter-group="">
           <div data-scatter="up" data-scatter-order="0">
@@ -405,250 +410,249 @@ export function SkillsGrid() {
               data-scatter-wires="true"
               className="pointer-events-none absolute inset-0 z-0 hidden overflow-visible lg:block"
             >
-                <svg
-                  width={svgSize.w}
-                  height={svgSize.h}
-                  viewBox={`0 0 ${svgSize.w} ${svgSize.h}`}
-                  className="h-full w-full overflow-visible"
-                  aria-hidden="true"
-                >
-                  {inactiveWires.map((w) => (
+              <svg
+                width={svgSize.w}
+                height={svgSize.h}
+                viewBox={`0 0 ${svgSize.w} ${svgSize.h}`}
+                className="h-full w-full overflow-visible"
+                aria-hidden="true"
+              >
+                {inactiveWires.map((w) => (
+                  <path
+                    key={w.key}
+                    d={w.d}
+                    fill="none"
+                    stroke="var(--border-subtle)"
+                    strokeWidth={1}
+                    opacity={hasFocus ? 0.14 : 0.45}
+                  />
+                ))}
+
+                {activeWires.map((w) => (
+                  <g key={w.key}>
                     <path
-                      key={w.key}
                       d={w.d}
                       fill="none"
-                      stroke="var(--border-subtle)"
-                      strokeWidth={1}
-                      opacity={hasFocus ? 0.14 : 0.45}
+                      stroke="var(--accent)"
+                      strokeWidth={1.6}
+                      opacity={0.55}
                     />
-                  ))}
-
-                  {activeWires.map((w) => (
-                    <g key={w.key}>
+                    {!prefersReducedMotion && (
                       <path
                         d={w.d}
                         fill="none"
                         stroke="var(--accent)"
-                        strokeWidth={1.6}
-                        opacity={0.55}
+                        strokeWidth={2.2}
+                        strokeLinecap="round"
+                        strokeDasharray="8 18"
+                        className="circuit-pulse"
                       />
-                      {!prefersReducedMotion && (
-                        <path
-                          d={w.d}
-                          fill="none"
-                          stroke="var(--accent)"
-                          strokeWidth={2.2}
-                          strokeLinecap="round"
-                          strokeDasharray="8 18"
-                          className="circuit-pulse"
-                        />
-                      )}
-                      <circle cx={w.x1} cy={w.y1} r={3} fill="var(--accent)" />
-                      <circle cx={w.x2} cy={w.y2} r={3} fill="var(--accent)" />
-                    </g>
-                  ))}
-                </svg>
-              </div>
-            )}
-
-            {/* Tier 1: Desktop Project Hub Bus */}
-            <div
-              role="group"
-              aria-label={t.skills.filterAria}
-              className="relative z-10 hidden lg:grid lg:grid-cols-5 lg:gap-4"
-            >
-              {PROJECT_HUBS.map((hubId, idx) => {
-                const active = isHubActive(hubId);
-                const pinned = selectedProject === hubId;
-                const dimmed = hasFocus && !active;
-                const hubToolCount = STACK_TOOLS.filter((tool) =>
-                  tool.projects.includes(hubId)
-                ).length;
-
-                return (
-                  <div
-                    key={hubId}
-                    data-scatter={HUB_DIRS[idx]}
-                    data-scatter-order={idx}
-                    className="min-w-0"
-                  >
-                    <button
-                      ref={(el) => {
-                        hubRefs.current[hubId] = el;
-                      }}
-                      type="button"
-                      aria-pressed={pinned}
-                      onClick={() => handleFilterClick(hubId)}
-                      onPointerEnter={(e) => handleHubEnter(hubId, e)}
-                      onPointerLeave={handleHubLeave}
-                      className={cn(
-                        "group relative w-full cursor-pointer rounded-xl border px-4 py-3.5 text-left backdrop-blur-md transition-all duration-200",
-                        active || pinned
-                          ? "border-[var(--accent-border)] bg-[var(--accent-soft)]/70 text-[var(--text-primary)] shadow-[0_0_28px_-8px_var(--accent-soft)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 text-[var(--text-primary)] hover:border-[var(--accent-border)]",
-                        dimmed && "opacity-45"
-                      )}
-                    >
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="font-mono-code text-[10px] tracking-[0.16em] text-[var(--text-muted)]">
-                          {String(idx + 1).padStart(2, "0")}
-                        </span>
-                        <span
-                          className={cn(
-                            "font-mono-code text-[10px] tabular-nums",
-                            active || pinned
-                              ? "font-semibold text-[var(--accent)]"
-                              : "text-[var(--text-muted)]"
-                          )}
-                        >
-                          {String(hubToolCount).padStart(2, "0")}
-                        </span>
-                      </div>
-
-                      <div className="font-sans truncate text-sm font-bold tracking-tight">
-                        {projectLabels[hubId]}
-                      </div>
-
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "absolute -bottom-[5px] left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border transition-colors",
-                          active || pinned
-                            ? "border-[var(--accent)] bg-[var(--accent)]"
-                            : "border-[var(--border-strong)] bg-[var(--bg-base)]"
-                        )}
-                      />
-                    </button>
-                  </div>
-                );
-              })}
+                    )}
+                    <circle cx={w.x1} cy={w.y1} r={3} fill="var(--accent)" />
+                    <circle cx={w.x2} cy={w.y2} r={3} fill="var(--accent)" />
+                  </g>
+                ))}
+              </svg>
             </div>
+          )}
 
-            {/* Open Signal Conduit over 3D Toroidal Reactor */}
-            <div className="hidden lg:block lg:h-16" aria-hidden="true" />
+          {/* Tier 1: Desktop Project Hub Bus */}
+          <div
+            role="group"
+            aria-label={t.skills.filterAria}
+            className="relative z-10 hidden lg:grid lg:grid-cols-5 lg:gap-4"
+          >
+            {PROJECT_HUBS.map((hubId, idx) => {
+              const active = isHubActive(hubId);
+              const pinned = selectedProject === hubId;
+              const dimmed = hasFocus && !active;
+              const hubToolCount = STACK_TOOLS.filter((tool) =>
+                tool.projects.includes(hubId)
+              ).length;
 
-            {/* Tier 2: Frameless Spatial Tech Matrix */}
-            <div className="relative z-10 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-6">
-              {STACK_GROUPS.map((groupId, groupIdx) => {
-                const tools = STACK_TOOLS.filter((tool) => tool.group === groupId);
-                const colSpanClass =
-                  groupId === "web" ? "lg:col-span-6" : "lg:col-span-3";
-                const listGridClass =
-                  groupId === "web"
-                    ? "grid-cols-1 sm:grid-cols-2"
-                    : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-1";
-
-                return (
-                  <div
-                    key={groupId}
-                    data-scatter={GROUP_DIRS[groupIdx]}
-                    data-scatter-order={groupIdx + 1}
-                    className={colSpanClass}
+              return (
+                <div
+                  key={hubId}
+                  data-scatter={HUB_DIRS[idx]}
+                  data-scatter-order={idx}
+                  className="min-w-0"
+                >
+                  <button
+                    ref={(el) => {
+                      hubRefs.current[hubId] = el;
+                    }}
+                    type="button"
+                    aria-pressed={pinned}
+                    onClick={() => handleFilterClick(hubId)}
+                    onPointerEnter={(e) => handleHubEnter(hubId, e)}
+                    onPointerLeave={handleHubLeave}
+                    className={cn(
+                      "group relative w-full cursor-pointer rounded-xl border px-4 py-3.5 text-left backdrop-blur-md transition-all duration-200",
+                      active || pinned
+                        ? "border-[var(--accent-border)] bg-[var(--accent-soft)]/70 text-[var(--text-primary)] shadow-[0_0_28px_-8px_var(--accent-soft)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 text-[var(--text-primary)] hover:border-[var(--accent-border)]",
+                      dimmed && "opacity-45"
+                    )}
                   >
-                    <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="h-1.5 w-1.5 bg-[var(--accent)]"
-                        />
-                        <span className="font-mono-code text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">
-                          {t.skills.groups[groupId]}
-                        </span>
-                      </div>
-                      <span className="font-mono-code text-[11px] tabular-nums text-[var(--text-muted)]">
-                        {String(tools.length).padStart(2, "0")}
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="font-mono-code text-[10px] tracking-[0.16em] text-[var(--text-muted)]">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <span
+                        className={cn(
+                          "font-mono-code text-[10px] tabular-nums",
+                          active || pinned
+                            ? "font-semibold text-[var(--accent)]"
+                            : "text-[var(--text-muted)]"
+                        )}
+                      >
+                        {String(hubToolCount).padStart(2, "0")}
                       </span>
                     </div>
 
-                    <ul className={cn("grid gap-2.5", listGridClass)}>
-                      {tools.map((tool) => {
-                        const icon = ICONS[tool.icon];
-                        const isMatch = isToolMatch(tool);
-                        const isHighlighted = hasFocus && isMatch;
-                        const isDimmed = hasFocus && !isMatch;
+                    <div className="font-sans truncate text-sm font-bold tracking-tight">
+                      {projectLabels[hubId]}
+                    </div>
 
-                        return (
-                          <li
-                            key={tool.id}
-                            ref={(el) => {
-                              toolRefs.current[tool.id] = el;
-                            }}
-                            onPointerEnter={(e) => handleToolEnter(tool.id, e)}
-                            onPointerLeave={handleToolLeave}
-                            className={cn(
-                              "group relative flex items-start gap-3 rounded-xl border p-3 backdrop-blur-md transition-all duration-200",
-                              isHighlighted
-                                ? "border-[var(--accent-border)] bg-[var(--accent-soft)]/50"
-                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 hover:border-[var(--accent-border)]",
-                              isDimmed &&
-                                "scale-[0.985] border-[var(--border-subtle)] bg-[var(--bg-surface)]/40 opacity-25 grayscale-[0.6]"
-                            )}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                "absolute -top-[4px] left-1/2 hidden h-2 w-2 -translate-x-1/2 rounded-full border transition-colors lg:block",
-                                isHighlighted
-                                  ? "border-[var(--accent)] bg-[var(--accent)]"
-                                  : "border-[var(--border-strong)] bg-[var(--bg-base)]"
-                              )}
-                            />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute -bottom-[5px] left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border transition-colors",
+                        active || pinned
+                          ? "border-[var(--accent)] bg-[var(--accent)]"
+                          : "border-[var(--border-strong)] bg-[var(--bg-base)]"
+                      )}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
 
-                            <span
-                              aria-hidden="true"
-                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
-                            >
-                              <svg viewBox="0 0 24 24" className="h-4 w-4">
-                                <path
-                                  d={icon.path}
-                                  fill={
-                                    isTooDark(icon.hex)
-                                      ? "var(--text-primary)"
-                                      : `#${icon.hex}`
-                                  }
-                                />
-                              </svg>
-                            </span>
+          {/* Open Signal Conduit over 3D Toroidal Reactor */}
+          <div className="hidden lg:block lg:h-16" aria-hidden="true" />
 
-                            <div className="min-w-0 flex-1">
-                              <div className="font-display truncate text-sm font-bold tracking-tight text-[var(--text-primary)]">
-                                {tool.name}
-                              </div>
-                              <div className="text-xs leading-snug text-[var(--text-secondary)]">
-                                {tool.role[lang]}
-                              </div>
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {tool.projects.map((pId) => {
-                                  const chipActive =
-                                    focusedProject === pId || selectedProject === pId;
-                                  return (
-                                    <button
-                                      key={pId}
-                                      type="button"
-                                      onClick={() => handleFilterClick(pId)}
-                                      className={cn(
-                                        "inline-flex min-h-6 cursor-pointer items-center rounded px-2 py-0.5 font-mono-code text-[10px] transition-colors",
-                                        chipActive
-                                          ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
-                                          : "bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                                      )}
-                                    >
-                                      {projectLabels[pId]}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
+          {/* Tier 2: Frameless Spatial Tech Matrix */}
+          <div className="relative z-10 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-6">
+            {STACK_GROUPS.map((groupId, groupIdx) => {
+              const tools = STACK_TOOLS.filter((tool) => tool.group === groupId);
+              const colSpanClass = groupId === "web" ? "lg:col-span-6" : "lg:col-span-3";
+              const listGridClass =
+                groupId === "web"
+                  ? "grid-cols-1 sm:grid-cols-2"
+                  : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-1";
+
+              return (
+                <div
+                  key={groupId}
+                  data-scatter={GROUP_DIRS[groupIdx]}
+                  data-scatter-order={groupIdx + 1}
+                  className={colSpanClass}
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 bg-[var(--accent)]"
+                      />
+                      <span className="font-mono-code text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">
+                        {t.skills.groups[groupId]}
+                      </span>
+                    </div>
+                    <span className="font-mono-code text-[11px] tabular-nums text-[var(--text-muted)]">
+                      {String(tools.length).padStart(2, "0")}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
+
+                  <ul className={cn("grid gap-2.5", listGridClass)}>
+                    {tools.map((tool) => {
+                      const icon = ICONS[tool.icon];
+                      const isMatch = isToolMatch(tool);
+                      const isHighlighted = hasFocus && isMatch;
+                      const isDimmed = hasFocus && !isMatch;
+
+                      return (
+                        <li
+                          key={tool.id}
+                          ref={(el) => {
+                            toolRefs.current[tool.id] = el;
+                          }}
+                          onPointerEnter={(e) => handleToolEnter(tool.id, e)}
+                          onPointerLeave={handleToolLeave}
+                          className={cn(
+                            "group relative flex items-start gap-3 rounded-xl border p-3 backdrop-blur-md transition-all duration-200",
+                            isHighlighted
+                              ? "border-[var(--accent-border)] bg-[var(--accent-soft)]/50"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 hover:border-[var(--accent-border)]",
+                            isDimmed &&
+                              "scale-[0.985] border-[var(--border-subtle)] bg-[var(--bg-surface)]/40 opacity-25 grayscale-[0.6]"
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "absolute -top-[4px] left-1/2 hidden h-2 w-2 -translate-x-1/2 rounded-full border transition-colors lg:block",
+                              isHighlighted
+                                ? "border-[var(--accent)] bg-[var(--accent)]"
+                                : "border-[var(--border-strong)] bg-[var(--bg-base)]"
+                            )}
+                          />
+
+                          <span
+                            aria-hidden="true"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
+                          >
+                            <svg viewBox="0 0 24 24" className="h-4 w-4">
+                              <path
+                                d={icon.path}
+                                fill={
+                                  isTooDark(icon.hex)
+                                    ? "var(--text-primary)"
+                                    : `#${icon.hex}`
+                                }
+                              />
+                            </svg>
+                          </span>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display truncate text-sm font-bold tracking-tight text-[var(--text-primary)]">
+                              {tool.name}
+                            </div>
+                            <div className="text-xs leading-snug text-[var(--text-secondary)]">
+                              {tool.role[lang]}
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {tool.projects.map((pId) => {
+                                const chipActive =
+                                  focusedProject === pId || selectedProject === pId;
+                                return (
+                                  <button
+                                    key={pId}
+                                    type="button"
+                                    onClick={() => handleFilterClick(pId)}
+                                    className={cn(
+                                      "inline-flex min-h-6 cursor-pointer items-center rounded px-2 py-0.5 font-mono-code text-[10px] transition-colors",
+                                      chipActive
+                                        ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
+                                        : "bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                    )}
+                                  >
+                                    {projectLabels[pId]}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         </div>
-      </section>
+      </div>
+    </section>
   );
 }

@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as ThreeTypes from "three";
-import {
-  AlertTriangle,
-  Check,
-  RefreshCw,
-  Send,
-  Share2,
-} from "lucide-react";
+import { AlertTriangle, Check, RefreshCw, Send, Share2 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { type FrameState, onFrame } from "@/lib/frame";
+import { playConfirmChime } from "@/lib/sound";
 import { showToast, useT, useTheme } from "@/lib/store";
 import { copyToClipboard } from "@/lib/utils";
 import { triggerWorldImpulse } from "@/lib/worldBridge";
+import { ScatterReady } from "@/components/ui/scatter-ready";
 
 const LOCAL_KEY = "diorhc_3d_guestbook_msg";
 const DEFAULT_MESSAGE = "DIORHC+";
@@ -22,7 +19,8 @@ const API_BASE = (
   "https://diorhc-3d-guestbook.dior-hcr.workers.dev"
 ).replace(/\/+$/, "");
 
-const SUPPORTED_CHAR_TEST = /^[0-9A-Za-zА-Яа-яЁё\s.,:;!?'"`\-–—()\[\]{}/\\|+=<>~#@%^&_]*$/u;
+const SUPPORTED_CHAR_TEST =
+  /^[0-9A-Za-zА-Яа-яЁё\s.,:;!?'"`\-–—()[\]{}/\\|+=<>~#@%^&_]*$/u;
 
 const PALETTES = {
   dark: {
@@ -88,9 +86,7 @@ export default function VoxelGuestbook3D() {
   const messageRef = useRef<string>(DEFAULT_MESSAGE);
   const themeRef = useRef(theme);
   const syncTextFnRef = useRef<((val: string) => void) | null>(null);
-  const updateThemeFnRef = useRef<((mode: "dark" | "light") => void) | null>(
-    null
-  );
+  const updateThemeFnRef = useRef<((mode: "dark" | "light") => void) | null>(null);
 
   messageRef.current = message;
   themeRef.current = theme;
@@ -100,33 +96,36 @@ export default function VoxelGuestbook3D() {
     [message]
   );
 
-  const fetchLatest = useCallback(async (showFeedback = false) => {
-    if (showFeedback) setRefreshing(true);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    try {
-      const res = await fetch(`${API_BASE}/api/message`, {
-        signal: controller.signal,
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as GuestbookPayload;
-      if (data.message) {
-        const clean = sanitizeMessage(data.message);
-        if (clean) {
-          setMessage(clean);
-          setFromQuery(false);
+  const fetchLatest = useCallback(
+    async (showFeedback = false) => {
+      if (showFeedback) setRefreshing(true);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      try {
+        const res = await fetch(`${API_BASE}/api/message`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as GuestbookPayload;
+        if (data.message) {
+          const clean = sanitizeMessage(data.message);
+          if (clean) {
+            setMessage(clean);
+            setFromQuery(false);
+          }
         }
+        if (showFeedback) {
+          showToast(t.contact.refreshedToast);
+        }
+      } catch {
+        /* graceful offline fallback */
+      } finally {
+        clearTimeout(timer);
+        if (showFeedback) setRefreshing(false);
       }
-      if (showFeedback) {
-        showToast(t.contact.refreshedToast);
-      }
-    } catch {
-      /* graceful offline fallback */
-    } finally {
-      clearTimeout(timer);
-      if (showFeedback) setRefreshing(false);
-    }
-  }, [t.contact.refreshedToast]);
+    },
+    [t.contact.refreshedToast]
+  );
 
   // Initial load: ?msg= -> Worker API -> localStorage -> DEFAULT_MESSAGE
   useEffect(() => {
@@ -211,6 +210,8 @@ export default function VoxelGuestbook3D() {
           powerPreference: "high-performance",
           stencil: false,
         });
+        // Fixed shaders: skip the synchronous link-status check outside dev.
+        renderer.debug.checkShaderErrors = import.meta.env.DEV;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(initW, initH);
         renderer.setClearColor(0x000000, 0);
@@ -251,8 +252,15 @@ export default function VoxelGuestbook3D() {
           mesh.computeBoundingSphere();
         };
 
-        const cursorCoords: ReadonlyArray<readonly [number, number]> =
-          VOXEL_FONT["|"] || [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]];
+        const cursorCoords: ReadonlyArray<readonly [number, number]> = VOXEL_FONT[
+          "|"
+        ] || [
+          [0, 0],
+          [0, 1],
+          [0, 2],
+          [0, 3],
+          [0, 4],
+        ];
         const cursorGroup = new THREE.InstancedMesh(
           sharedBoxGeo,
           cursorMat,
@@ -404,17 +412,17 @@ export default function VoxelGuestbook3D() {
         ro.observe(containerEl);
 
         let isVisible = true;
-        let rafId: number | null = null;
-        let lastTime = performance.now();
+        let stopTick: (() => void) | null = null;
+        let shadersReady = false;
 
-        const tick = (now: number) => {
+        // Render phase of the shared frame loop.
+        const tick = (fs: FrameState): boolean => {
           if (!isVisible || document.hidden) {
-            rafId = null;
-            return;
+            stopLoop();
+            return false;
           }
-          rafId = requestAnimationFrame(tick);
-          const dt = Math.min(0.05, (now - lastTime) / 1000);
-          lastTime = now;
+          const now = fs.now;
+          const dt = fs.dt;
           const lerp = 1 - Math.exp(-9 * dt);
 
           for (const entry of activeEntries) {
@@ -457,19 +465,19 @@ export default function VoxelGuestbook3D() {
           camera.position.z += (targetZ - camera.position.z) * 0.07;
 
           renderer.render(scene, camera);
+          return true;
         };
 
         const startLoop = () => {
-          if (!rafId && isVisible && !document.hidden) {
-            lastTime = performance.now();
-            rafId = requestAnimationFrame(tick);
+          if (shadersReady && !stopTick && isVisible && !document.hidden) {
+            stopTick = onFrame("render", tick);
           }
         };
 
         const stopLoop = () => {
-          if (rafId) {
-            cancelAnimationFrame(rafId);
-            rafId = null;
+          if (stopTick) {
+            stopTick();
+            stopTick = null;
           }
         };
 
@@ -488,9 +496,6 @@ export default function VoxelGuestbook3D() {
           else startLoop();
         };
         document.addEventListener("visibilitychange", onVisibility);
-
-        setSceneReady(true);
-        startLoop();
 
         cleanupThree = () => {
           stopLoop();
@@ -515,6 +520,20 @@ export default function VoxelGuestbook3D() {
           renderer.dispose();
           renderer.forceContextLoss();
         };
+
+        // Link the shaders in parallel before the first draw instead of
+        // stalling the frame in which the guestbook scrolls into view.
+        try {
+          await renderer.compileAsync(scene, camera);
+        } catch {
+          /* optimisation only */
+        }
+        // Unmounted while compiling: cleanupThree already ran.
+        if (disposed) return;
+
+        shadersReady = true;
+        setSceneReady(true);
+        startLoop();
       } catch (err) {
         console.error("Three.js dynamic load failed:", err);
       }
@@ -569,6 +588,7 @@ export default function VoxelGuestbook3D() {
         showToast(t.contact.rateLimitToast);
       } else if (res.ok) {
         await res.json().catch(() => null);
+        playConfirmChime();
         setStatusMsg(t.contact.savedGlobal);
         showToast(t.contact.savedGlobal);
         setJustSaved(true);
@@ -579,10 +599,12 @@ export default function VoxelGuestbook3D() {
         setStatusMsg(t.contact.rejectedToast);
         showToast(t.contact.rejectedToast);
       } else {
+        playConfirmChime();
         setStatusMsg(t.contact.savedLocal);
         showToast(t.contact.savedLocal);
       }
     } catch {
+      playConfirmChime();
       setStatusMsg(t.contact.savedLocal);
       showToast(t.contact.savedLocal);
     } finally {
@@ -597,6 +619,7 @@ export default function VoxelGuestbook3D() {
     url.hash = "contact";
     const ok = await copyToClipboard(url.toString());
     if (ok) {
+      playConfirmChime();
       if (!prefersReducedMotion) {
         triggerWorldImpulse(0, 0, 0.85);
       }
@@ -610,176 +633,173 @@ export default function VoxelGuestbook3D() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div data-scatter-group="" className="space-y-5">
-      {/* Frameless Wide 3D Voxel Portal */}
-      <div
-        data-scatter="up"
-        data-scatter-order="0"
-        className="relative border-y border-[var(--border-subtle)]"
-      >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-px left-0 h-3 w-3 border-l-2 border-t-2 border-[var(--accent)]"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-px right-0 h-3 w-3 border-r-2 border-t-2 border-[var(--accent)]"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-px left-0 h-3 w-3 border-b-2 border-l-2 border-[var(--accent)]"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-px right-0 h-3 w-3 border-b-2 border-r-2 border-[var(--accent)]"
-        />
-
-        <div className="absolute right-3 top-3 z-20 flex items-center gap-2">
-          {fromQuery && (
-            <Badge variant="default">{t.contact.currentFromQuery}</Badge>
-          )}
-          <button
-            type="button"
-            onClick={() => void fetchLatest(true)}
-            aria-label={t.contact.refreshBtn}
-            title={t.contact.refreshBtn}
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--glass-bg)] text-[var(--text-secondary)] backdrop-blur-md transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-            />
-          </button>
-        </div>
-
+      <ScatterReady />
+      <div data-scatter-group="" className="space-y-5">
+        {/* Frameless Wide 3D Voxel Portal */}
         <div
-          ref={wrapperRef}
-          id="contact-canvas-wrapper"
-          data-cursor="360"
-          className={`relative h-[260px] w-full select-none sm:h-[340px] lg:h-[380px] ${
-            isDragging ? "cursor-grabbing touch-none" : "cursor-grab"
-          }`}
-          role="img"
-          aria-label={`${t.ui.voxelLabel}: ${message}`}
+          data-scatter="up"
+          data-scatter-order="0"
+          className="relative border-y border-[var(--border-subtle)]"
         >
-          {!sceneReady && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono-code text-xs text-[var(--text-muted)]">
-              {message}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-px left-0 h-3 w-3 border-l-2 border-t-2 border-[var(--accent)]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-px right-0 h-3 w-3 border-r-2 border-t-2 border-[var(--accent)]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-px left-0 h-3 w-3 border-b-2 border-l-2 border-[var(--accent)]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-px right-0 h-3 w-3 border-b-2 border-r-2 border-[var(--accent)]"
+          />
+
+          <div className="absolute right-3 top-3 z-20 flex items-center gap-2">
+            {fromQuery && <Badge variant="default">{t.contact.currentFromQuery}</Badge>}
+            <button
+              type="button"
+              onClick={() => void fetchLatest(true)}
+              aria-label={t.contact.refreshBtn}
+              title={t.contact.refreshBtn}
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--glass-bg)] text-[var(--text-secondary)] backdrop-blur-md transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            </button>
+          </div>
+
+          <div
+            ref={wrapperRef}
+            id="contact-canvas-wrapper"
+            data-cursor="360"
+            className={`relative h-[260px] w-full select-none sm:h-[340px] lg:h-[380px] ${
+              isDragging ? "cursor-grabbing touch-none" : "cursor-grab"
+            }`}
+            role="img"
+            aria-label={`${t.ui.voxelLabel}: ${message}`}
+          >
+            {!sceneReady && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono-code text-xs text-[var(--text-muted)]">
+                {message}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Machined Floating Command Dock */}
+        <div
+          data-scatter="down"
+          data-scatter-order="1"
+          className="mt-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-3 backdrop-blur-md transition-colors focus-within:border-[var(--accent-border)]"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <label htmlFor="guestbookInput" className="sr-only">
+              {t.contact.placeholder}
+            </label>
+            <div className="flex min-w-0 flex-1 items-center">
+              <span
+                aria-hidden="true"
+                className="hidden select-none pl-2 font-mono-code text-xs font-bold text-[var(--accent)] sm:inline-flex"
+              >
+                &gt;_
+              </span>
+              <textarea
+                ref={inputRef}
+                id="guestbookInput"
+                rows={1}
+                maxLength={MAX_LEN}
+                value={message}
+                onChange={(e) => {
+                  setMessage(e.target.value.replace(/[\r\n]+/g, " "));
+                  setFromQuery(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    if (!saving) void handleLeaveMessage();
+                  }
+                }}
+                placeholder={t.contact.placeholder}
+                className="min-h-[42px] w-full flex-1 resize-none overflow-hidden bg-transparent px-2.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-base"
+              />
             </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+              <span className="font-mono-code text-xs text-[var(--text-muted)]">
+                {message.length}/{MAX_LEN}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleShareLink}
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={copiedLink ? "copied" : "share"}
+                    initial={{ opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.7 }}
+                    transition={{ duration: 0.14 }}
+                    className="inline-flex"
+                  >
+                    {copiedLink ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    ) : (
+                      <Share2 className="h-3.5 w-3.5" />
+                    )}
+                  </motion.span>
+                </AnimatePresence>
+                <span>{t.contact.shareBtn}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={saving}
+                onClick={handleLeaveMessage}
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={justSaved ? "saved" : "send"}
+                    initial={{ opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.7 }}
+                    transition={{ duration: 0.14 }}
+                    className="inline-flex"
+                  >
+                    {justSaved ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Send className="h-3.5 w-3.5" />
+                    )}
+                  </motion.span>
+                </AnimatePresence>
+                <span>{t.contact.leaveBtn}</span>
+              </Button>
+            </div>
+          </div>
+
+          {hasUnsupportedChars && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-amber-500">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>{t.contact.unsupportedChars}</span>
+            </p>
           )}
         </div>
-      </div>
 
-      {/* Machined Floating Command Dock */}
-      <div
-        data-scatter="down"
-        data-scatter-order="1"
-        className="mt-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-3 backdrop-blur-md transition-colors focus-within:border-[var(--accent-border)]"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label htmlFor="guestbookInput" className="sr-only">
-            {t.contact.placeholder}
-          </label>
-          <div className="flex min-w-0 flex-1 items-center">
-            <span
-              aria-hidden="true"
-              className="hidden select-none pl-2 font-mono-code text-xs font-bold text-[var(--accent)] sm:inline-flex"
-            >
-              &gt;_
-            </span>
-            <textarea
-              ref={inputRef}
-              id="guestbookInput"
-              rows={1}
-              maxLength={MAX_LEN}
-              value={message}
-              onChange={(e) => {
-                setMessage(e.target.value.replace(/[\r\n]+/g, " "));
-                setFromQuery(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  if (!saving) void handleLeaveMessage();
-                }
-              }}
-              placeholder={t.contact.placeholder}
-              className="min-h-[42px] w-full flex-1 resize-none overflow-hidden bg-transparent px-2.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:text-base"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-            <span className="font-mono-code text-xs text-[var(--text-muted)]">
-              {message.length}/{MAX_LEN}
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleShareLink}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={copiedLink ? "copied" : "share"}
-                  initial={{ opacity: 0, scale: 0.7 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.7 }}
-                  transition={{ duration: 0.14 }}
-                  className="inline-flex"
-                >
-                  {copiedLink ? (
-                    <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  ) : (
-                    <Share2 className="h-3.5 w-3.5" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
-              <span>{t.contact.shareBtn}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={saving}
-              onClick={handleLeaveMessage}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={justSaved ? "saved" : "send"}
-                  initial={{ opacity: 0, scale: 0.7 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.7 }}
-                  transition={{ duration: 0.14 }}
-                  className="inline-flex"
-                >
-                  {justSaved ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    <Send className="h-3.5 w-3.5" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
-              <span>{t.contact.leaveBtn}</span>
-            </Button>
-          </div>
-        </div>
-
-        {hasUnsupportedChars && (
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-amber-500">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span>{t.contact.unsupportedChars}</span>
+        {statusMsg && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-center text-xs text-[var(--accent)] sm:text-sm"
+          >
+            {statusMsg}
           </p>
         )}
       </div>
-
-      {statusMsg && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="text-center text-xs text-[var(--accent)] sm:text-sm"
-        >
-          {statusMsg}
-        </p>
-      )}
-    </div>
     </MotionConfig>
   );
 }

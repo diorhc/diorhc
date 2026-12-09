@@ -1,5 +1,13 @@
 import { useEffect } from "react";
 import { useReducedMotion } from "motion/react";
+import { getPageLayoutMetrics } from "@/lib/activeSection";
+import {
+  type FrameState,
+  ensureFrameState,
+  onFrame,
+  requestFrame,
+  setFrameScrollY,
+} from "@/lib/frame";
 import { worldTelemetry } from "@/lib/worldBridge";
 
 function clamp(v: number, min: number, max: number): number {
@@ -13,7 +21,8 @@ function normalizeDeltaY(e: WheelEvent): number {
 }
 
 function hasScrollableAncestor(target: EventTarget | null, deltaY: number): boolean {
-  let el = target as HTMLElement | null;
+  // Wheel events dispatched on window/document have no element to walk up from.
+  let el = target instanceof HTMLElement ? target : null;
   while (el && el !== document.body && el !== document.documentElement) {
     const style = window.getComputedStyle(el);
     const oy = style.overflowY;
@@ -43,42 +52,45 @@ export function SmoothScroll() {
       window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false;
     if (!fine) return;
 
-    let currentY = window.scrollY;
-    let targetY = window.scrollY;
-    let lastAppliedY = window.scrollY;
-    let rafId = 0;
-    let lastNow = 0;
+    const fs = ensureFrameState();
+    let currentY = fs.scrollY;
+    let targetY = fs.scrollY;
+    let lastAppliedY = fs.scrollY;
+    let stopTick: (() => void) | null = null;
 
-    const getMaxScroll = () =>
-      Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        0
-      );
+    const getMaxScroll = () => getPageLayoutMetrics().maxScroll;
 
     const stopLoop = () => {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
+      if (stopTick) {
+        stopTick();
+        stopTick = null;
       }
       worldTelemetry.scrollVelocity = 0;
     };
 
     const syncFromWindow = () => {
-      const sy = window.scrollY;
+      const sy = fs.scrollY;
       currentY = sy;
       targetY = sy;
       lastAppliedY = sy;
       stopLoop();
     };
 
-    const tick = (now: number) => {
-      const dt = Math.min(Math.max((now - lastNow) / 1000, 0.001), 0.05);
-      lastNow = now;
+    const applyScroll = (y: number) => {
+      lastAppliedY = y;
+      window.scrollTo({ top: y, behavior: "instant" });
+      // Everyone else reads this frame's position from the frame state.
+      setFrameScrollY(y);
+    };
 
-      // Abort smoothly if external scroll (anchor jump, scrollbar drag) moved window.scrollY
-      if (Math.abs(window.scrollY - lastAppliedY) > 4) {
+    // Runs in the input phase: before any component reads the scroll position.
+    const tick = (st: FrameState): boolean => {
+      const dt = st.dt;
+
+      // Abort smoothly if external scroll (anchor jump, scrollbar drag) moved the page
+      if (Math.abs(st.scrollY - lastAppliedY) > 4) {
         syncFromWindow();
-        return;
+        return false;
       }
 
       const maxScroll = getMaxScroll();
@@ -90,16 +102,14 @@ export function SmoothScroll() {
 
       if (Math.abs(diff) < 0.35) {
         currentY = targetY;
-        lastAppliedY = currentY;
-        window.scrollTo({ top: currentY, behavior: "instant" });
+        applyScroll(currentY);
         stopLoop();
-        return;
+        return false;
       }
 
-      lastAppliedY = currentY;
-      window.scrollTo({ top: currentY, behavior: "instant" });
+      applyScroll(currentY);
       worldTelemetry.scrollVelocity = clamp(diff / 420, -1, 1);
-      rafId = requestAnimationFrame(tick);
+      return true;
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -109,23 +119,24 @@ export function SmoothScroll() {
       if (hasScrollableAncestor(e.target, dy)) return;
 
       e.preventDefault();
-      if (!rafId) {
-        currentY = window.scrollY;
-        targetY = window.scrollY;
-        lastAppliedY = window.scrollY;
+      if (!stopTick) {
+        currentY = fs.scrollY;
+        targetY = fs.scrollY;
+        lastAppliedY = fs.scrollY;
       }
 
       const maxScroll = getMaxScroll();
       targetY = clamp(targetY + dy * 1.05, 0, maxScroll);
 
-      if (!rafId) {
-        lastNow = performance.now();
-        rafId = requestAnimationFrame(tick);
+      if (!stopTick) {
+        stopTick = onFrame("input", tick);
+      } else {
+        requestFrame();
       }
     };
 
     const onExternalScroll = () => {
-      if (!rafId || Math.abs(window.scrollY - lastAppliedY) > 4) {
+      if (!stopTick || Math.abs(fs.scrollY - lastAppliedY) > 4) {
         syncFromWindow();
       }
     };
@@ -142,10 +153,7 @@ export function SmoothScroll() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (NAV_KEYS.has(e.key)) {
-        stopLoop();
-        currentY = window.scrollY;
-        targetY = window.scrollY;
-        lastAppliedY = window.scrollY;
+        syncFromWindow();
       }
     };
 

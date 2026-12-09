@@ -4,9 +4,11 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { SectionLabel } from "@/components/ui/section-label";
 import { CONTACTS } from "@/data/contacts";
+import { playConfirmChime } from "@/lib/sound";
 import { showToast, useLang, useT } from "@/lib/store";
 import { copyToClipboard } from "@/lib/utils";
 import { setWorldAccentShift, triggerWorldImpulse } from "@/lib/worldBridge";
+import { ScatterReady } from "@/components/ui/scatter-ready";
 
 const CONTACT_ACCENT_SHIFTS = [0.2, 0.78, -0.55, 0.5] as const;
 
@@ -14,6 +16,7 @@ export function ContactHeader() {
   const t = useT();
   return (
     <div data-scatter-group="" className="mb-8">
+      <ScatterReady />
       <div data-scatter="up" data-scatter-order="0">
         <SectionLabel id="contact-title" text={t.contact.eyebrow} />
       </div>
@@ -45,6 +48,7 @@ export function ContactLinksAndFooter() {
   const handleCopy = async (name: string, handle: string) => {
     const ok = await copyToClipboard(handle);
     if (!ok) return;
+    playConfirmChime();
     setCopiedName(name);
     showToast(`${t.ui.copiedToast}: ${handle}`);
     window.clearTimeout(timerRef.current);
@@ -56,7 +60,10 @@ export function ContactLinksAndFooter() {
     setWorldAccentShift(CONTACT_ACCENT_SHIFTS[idx] ?? 0);
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((rect.left + rect.width / 2) / Math.max(window.innerWidth, 1)) * 2 - 1;
-    const ny = -(((rect.top + rect.height / 2) / Math.max(window.innerHeight, 1)) * 2 - 1);
+    const ny = -(
+      ((rect.top + rect.height / 2) / Math.max(window.innerHeight, 1)) * 2 -
+      1
+    );
     triggerWorldImpulse(nx, ny, 0.5);
   };
 
@@ -67,6 +74,7 @@ export function ContactLinksAndFooter() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <ScatterReady />
       <div data-scatter-group="" className="mt-16">
         <div
           data-scatter="up"
@@ -87,6 +95,7 @@ export function ContactLinksAndFooter() {
             return (
               <div
                 key={item.name}
+                data-sound-group=""
                 data-scatter={idx % 2 === 0 ? "left" : "right"}
                 data-scatter-order={idx + 1}
                 onPointerEnter={(e) => handleRowEnter(idx, e)}

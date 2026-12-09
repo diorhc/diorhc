@@ -1,61 +1,55 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MotionConfig, motion } from "motion/react";
 import {
   PAGE_SECTIONS as SECTIONS,
   type PageSectionId as SectionId,
   detectActiveSection,
+  getPageLayoutMetrics,
 } from "@/lib/activeSection";
+import { type FrameState, onScrollFrame } from "@/lib/frame";
+import { playSectionWhoosh } from "@/lib/sound";
 import { useT } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function SideNav() {
   const t = useT();
   const [active, setActive] = useState<SectionId>("home");
-  const [fills, setFills] = useState<number[]>([0, 0, 0, 0, 0]);
+  const fillRefs = useRef<Array<HTMLSpanElement | null>>([]);
 
   useEffect(() => {
-    const els = SECTIONS.map((id) => document.getElementById(id)).filter(
-      Boolean
-    ) as HTMLElement[];
-    if (!els.length) return;
-
-    let ticking = false;
-    const computeProgress = () => {
-      ticking = false;
+    let lastActive: SectionId | null = null;
+    const lastPct: number[] = [];
+    const computeProgress = (s: FrameState) => {
+      const { vh, sectionTops } = getPageLayoutMetrics();
       const nextActive = detectActiveSection();
-      setActive((prev) => (prev === nextActive ? prev : nextActive));
-
-      const anchorY = window.scrollY + window.innerHeight * 0.36;
-      const tops = els.map((el) => el.offsetTop);
-      const nextFills = tops.slice(0, -1).map((start, i) => {
-        if (nextActive === "contact" && i === tops.length - 2) {
-          return 100;
+      if (nextActive !== lastActive) {
+        if (lastActive !== null) {
+          playSectionWhoosh();
         }
-        const end = tops[i + 1] ?? start + window.innerHeight;
-        const pct = Math.max(
-          0,
-          Math.min(1, (anchorY - start) / Math.max(1, end - start))
-        );
-        return Math.round(pct * 100);
-      });
-      setFills(nextFills);
-    };
+        lastActive = nextActive;
+        setActive(nextActive);
+      }
 
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(computeProgress);
+      const anchorY = s.scrollY + vh * 0.36;
+      for (let i = 0; i < SECTIONS.length - 1; i++) {
+        const barEl = fillRefs.current[i];
+        if (!barEl) continue;
+        let pct: number;
+        if (nextActive === "contact" && i === SECTIONS.length - 2) {
+          pct = 1;
+        } else {
+          const start = sectionTops[SECTIONS[i]];
+          const end = sectionTops[SECTIONS[i + 1]] ?? start + vh;
+          pct = Math.max(0, Math.min(1, (anchorY - start) / Math.max(1, end - start)));
+        }
+        const q = Math.round(pct * 1000);
+        if (q === lastPct[i]) continue;
+        lastPct[i] = q;
+        barEl.style.transform = `scaleY(${q / 1000})`;
       }
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    computeProgress();
-
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
+    return onScrollFrame("write", computeProgress).stop;
   }, []);
 
   const scrollTo = (id: SectionId) => {
@@ -66,68 +60,70 @@ export function SideNav() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <aside
-      className="cinema-chrome fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-4 lg:flex"
-      aria-label={t.ui.sectionNav}
-    >
-      <span
-        aria-hidden="true"
-        className="font-mono-code text-[11px] font-semibold tracking-[0.35em] text-[var(--text-muted)] [writing-mode:vertical-rl] rotate-180 select-none"
+      <aside
+        className="cinema-chrome fixed left-6 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-4 lg:flex"
+        aria-label={t.ui.sectionNav}
       >
-        DIORHC
-      </span>
-      <div className="flex flex-col items-center rounded-full border border-[var(--border-subtle)] bg-[var(--glass-bg)] px-3 py-4 shadow-[var(--shadow-sm)] backdrop-blur-xl">
-        {SECTIONS.map((id, idx) => {
-          const label = t.nav[id];
-          const isActive = id === active;
-          return (
-            <div key={id} className="flex flex-col items-center">
-              <button
-                type="button"
-                onClick={() => scrollTo(id)}
-                aria-label={label}
-                title={label}
-                className={cn(
-                  "group relative flex h-6 w-6 items-center justify-center rounded-full border-2 border-transparent transition-colors cursor-pointer",
-                  !isActive && "hover:border-[var(--border-strong)]"
-                )}
-              >
-                {/* The ring travels along the rail to the active section */}
-                {isActive && (
-                  <motion.span
-                    layoutId="sidenav-ring"
-                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                    className="absolute -inset-0.5 rounded-full border-2 border-[var(--accent)] bg-[var(--accent-soft)]"
-                  />
-                )}
-                <span
+        <span
+          aria-hidden="true"
+          className="font-mono-code text-[11px] font-semibold tracking-[0.35em] text-[var(--text-muted)] [writing-mode:vertical-rl] rotate-180 select-none"
+        >
+          DIORHC
+        </span>
+        <div className="flex flex-col items-center rounded-full border border-[var(--border-subtle)] bg-[var(--glass-bg)] px-3 py-4 shadow-[var(--shadow-sm)] backdrop-blur-xl">
+          {SECTIONS.map((id, idx) => {
+            const label = t.nav[id];
+            const isActive = id === active;
+            return (
+              <div key={id} className="flex flex-col items-center">
+                <button
+                  type="button"
+                  onClick={() => scrollTo(id)}
+                  aria-label={label}
+                  aria-current={isActive ? "location" : undefined}
+                  title={label}
                   className={cn(
-                    "relative h-1.5 w-1.5 rounded-full transition-transform",
-                    isActive
-                      ? "scale-125 bg-[var(--accent)]"
-                      : "bg-[var(--text-muted)]"
+                    "group relative flex h-6 w-6 items-center justify-center rounded-full border-2 border-transparent transition-colors cursor-pointer",
+                    !isActive && "hover:border-[var(--border-strong)]"
                   )}
-                />
-                <span className="pointer-events-none absolute left-full ml-3.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono-code text-[11px] uppercase tracking-wider text-[var(--text-primary)] opacity-0 shadow-[var(--shadow-sm)] transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
-                  {label}
-                </span>
-              </button>
-              {idx < SECTIONS.length - 1 && (
-                <span
-                  aria-hidden="true"
-                  className="relative my-1.5 h-10 w-0.5 overflow-hidden rounded-full bg-[var(--border-subtle)]"
                 >
+                  {/* The ring travels along the rail to the active section */}
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidenav-ring"
+                      transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                      className="absolute -inset-0.5 rounded-full border-2 border-[var(--accent)] bg-[var(--accent-soft)]"
+                    />
+                  )}
                   <span
-                    className="absolute inset-x-0 top-0 rounded-full bg-[var(--accent)]"
-                    style={{ height: `${fills[idx] ?? 0}%` }}
+                    className={cn(
+                      "relative h-1.5 w-1.5 rounded-full transition-transform",
+                      isActive ? "scale-125 bg-[var(--accent)]" : "bg-[var(--text-muted)]"
+                    )}
                   />
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </aside>
+                  <span className="pointer-events-none absolute left-full ml-3.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono-code text-[11px] uppercase tracking-wider text-[var(--text-primary)] opacity-0 shadow-[var(--shadow-sm)] transition-all duration-150 -translate-x-1 group-hover:translate-x-0 group-hover:opacity-100">
+                    {label}
+                  </span>
+                </button>
+                {idx < SECTIONS.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className="relative my-1.5 h-10 w-0.5 overflow-hidden rounded-full bg-[var(--border-subtle)]"
+                  >
+                    <span
+                      ref={(el) => {
+                        fillRefs.current[idx] = el;
+                      }}
+                      className="absolute inset-0 origin-top rounded-full bg-[var(--accent)]"
+                      style={{ transform: "scaleY(0)" }}
+                    />
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </aside>
     </MotionConfig>
   );
 }

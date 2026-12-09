@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
-import { MotionConfig, motion, useScroll, useSpring } from "motion/react";
+import { MotionConfig, motion, useMotionValue, useSpring } from "motion/react";
+import { getPageLayoutMetrics } from "@/lib/activeSection";
+import { onScrollFrame } from "@/lib/frame";
 import { useT } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +10,9 @@ export function ScrollChrome() {
   const t = useT();
   const [showTop, setShowTop] = useState(false);
   const [overlapsFooter, setOverlapsFooter] = useState(false);
-  const { scrollYProgress } = useScroll();
+  // Page progress 0..1, fed from the shared frame loop: it already knows the
+  // scroll position and page height, so nothing here measures the layout.
+  const scrollYProgress = useMotionValue(0);
   const scaleX = useSpring(scrollYProgress, {
     stiffness: 280,
     damping: 32,
@@ -16,31 +20,25 @@ export function ScrollChrome() {
   });
 
   useEffect(() => {
-    let ticking = false;
-    const update = () => {
-      ticking = false;
-      setShowTop(window.scrollY > 340);
-      const footer = document.querySelector("footer");
-      setOverlapsFooter(
-        footer ? footer.getBoundingClientRect().top < window.innerHeight - 12 : false
-      );
-    };
-
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(update);
+    let lastShow: boolean | null = null;
+    let lastOverlaps: boolean | null = null;
+    return onScrollFrame("write", (s) => {
+      const { vh, footerTop, maxScroll } = getPageLayoutMetrics();
+      const sy = s.scrollY;
+      scrollYProgress.set(maxScroll > 0 ? Math.min(Math.max(sy / maxScroll, 0), 1) : 0);
+      const nextShow = sy > 340;
+      const nextOverlaps = footerTop - sy < vh - 12;
+      // Only touch React state when a threshold is crossed.
+      if (nextShow !== lastShow) {
+        lastShow = nextShow;
+        setShowTop(nextShow);
       }
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    update();
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
+      if (nextOverlaps !== lastOverlaps) {
+        lastOverlaps = nextOverlaps;
+        setOverlapsFooter(nextOverlaps);
+      }
+    }).stop;
+  }, [scrollYProgress]);
 
   return (
     <MotionConfig reducedMotion="user">

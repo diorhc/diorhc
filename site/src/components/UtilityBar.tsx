@@ -7,14 +7,7 @@ import {
   toggleSound,
   useSoundEnabled,
 } from "@/lib/sound";
-import {
-  langPath,
-  toggleLang,
-  toggleTheme,
-  useLang,
-  useT,
-  useTheme,
-} from "@/lib/store";
+import { langPath, toggleLang, toggleTheme, useLang, useT, useTheme } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function UtilityBar({
@@ -74,7 +67,8 @@ export function UtilityBar({
           href={altHref ?? langPath(otherLang)}
           hrefLang={otherLang}
           onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
+              return;
             event.preventDefault();
             toggleLang();
           }}

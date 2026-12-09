@@ -1,4 +1,10 @@
-import { siBoosty, siDiscord, siGithub, siGreasyfork, type SimpleIcon } from "simple-icons";
+import {
+  siBoosty,
+  siDiscord,
+  siGithub,
+  siGreasyfork,
+  type SimpleIcon,
+} from "simple-icons";
 
 /**
  * The one list of contact links, shared by the hero and the contact section.

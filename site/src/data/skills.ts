@@ -1,12 +1,7 @@
 export type StackGroupId = "scripts" | "desktop" | "web";
 
 export type StackProjectId =
-  | "all"
-  | "youtube-plus"
-  | "telegram-plus"
-  | "ytdl"
-  | "discord-plus"
-  | "portfolio";
+  "all" | "youtube-plus" | "telegram-plus" | "ytdl" | "discord-plus" | "portfolio";
 
 export type StackIconId =
   | "js"

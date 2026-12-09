@@ -2,7 +2,7 @@
 import "@/styles/global.css";
 import { Font } from "astro:assets";
 import { withBase } from "@/lib/utils";
-import { translations, type Lang } from "@/data/i18n";
+import { I18N_SCRIPT_ID, translations, type Lang } from "@/data/i18n";
 
 interface Props {
   lang?: Lang;
@@ -12,9 +12,13 @@ interface Props {
   path?: string;
   /** Extra schema.org nodes for this page, added to the Person node. */
   schema?: Record<string, unknown>[];
+  /** Absolute URL of this page's share image (default: the site card). */
+  ogImage?: string;
+  /** Error page: kept out of search, no canonical / language links. */
+  notFound?: boolean;
 }
 
-const { lang = "ru", path = "", schema } = Astro.props;
+const { lang = "ru", path = "", schema, ogImage, notFound = false } = Astro.props;
 const {
   title = translations[lang].meta.title,
   description = translations[lang].meta.description,
@@ -30,8 +34,11 @@ const canonicalUrl = pageUrls[lang];
 const ogLocale = lang === "en" ? "en_US" : "ru_RU";
 const ogLocaleAlt = lang === "en" ? "ru_RU" : "en_US";
 const skipLabel = lang === "en" ? "Skip to content" : "Перейти к содержимому";
-const ogImageUrl = "https://diorhc.github.io/diorhc/og-image.png";
+const ogImageUrl = ogImage ?? "https://diorhc.github.io/diorhc/og-image.png";
+const ogImageSize = ogImage ? { w: 1200, h: 630 } : { w: 1800, h: 600 };
 const swUrl = withBase("sw.js");
+// This page's dictionary for the islands; "<" escaped so text can't close the tag.
+const i18nJson = JSON.stringify(translations[lang]).replace(/</g, "\\u003c");
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -46,7 +53,15 @@ const jsonLd = {
         "https://boosty.to/diore",
       ],
       jobTitle: "Developer & Script Author",
-      knowsAbout: ["JavaScript", "TypeScript", "Python", "Rust", "Tauri", "Astro", "React"],
+      knowsAbout: [
+        "JavaScript",
+        "TypeScript",
+        "Python",
+        "Rust",
+        "Tauri",
+        "Astro",
+        "React",
+      ],
     },
     ...(schema ?? [
       {
@@ -78,19 +93,22 @@ const jsonLd = {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <meta
-      name="keywords"
-      content="diorhc, developer, JavaScript, TypeScript, Python, Rust, Tauri, Desktop App, UserScript, Astro, portfolio"
-    />
     <meta name="author" content="Dior E (diorhc)" />
     <meta name="theme-color" content="#09090b" />
     <meta name="color-scheme" content="dark light" />
 
-    <link rel="canonical" href={canonicalUrl} />
-    <link rel="alternate" hreflang="ru" href={pageUrls.ru} />
-    <link rel="alternate" hreflang="en" href={pageUrls.en} />
-    <link rel="alternate" hreflang="x-default" href={pageUrls.ru} />
+    {notFound ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <>
+        <link rel="canonical" href={canonicalUrl} />
+        <link rel="alternate" hreflang="ru" href={pageUrls.ru} />
+        <link rel="alternate" hreflang="en" href={pageUrls.en} />
+        <link rel="alternate" hreflang="x-default" href={pageUrls.ru} />
+      </>
+    )}
     <link rel="icon" type="image/svg+xml" href={withBase("favicon.svg")} />
+    <link rel="apple-touch-icon" href={withBase("icons/apple-touch-icon.png")} />
     <link rel="manifest" href={withBase("manifest.json")} />
 
     <!-- Open Graph -->
@@ -99,6 +117,9 @@ const jsonLd = {
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content={String(ogImageSize.w)} />
+    <meta property="og:image:height" content={String(ogImageSize.h)} />
+    <meta property="og:image:alt" content={title} />
     <meta property="og:locale" content={ogLocale} />
     <meta property="og:locale:alternate" content={ogLocaleAlt} />
 
@@ -114,21 +135,23 @@ const jsonLd = {
       cssVariable="--font-inter"
       preload={[{ weight: "400", subset: lang === "en" ? "latin" : "cyrillic" }]}
     />
-    <Font cssVariable="--font-space-grotesk" preload />
+    <!-- Only the bold cut: the hero's "diorhc" is the one display text on
+         the first screen; 500/600 load on demand further down. -->
+    <Font cssVariable="--font-space-grotesk" preload={[{ weight: "700" }]} />
     <Font cssVariable="--font-jetbrains-mono" />
     <Font cssVariable="--font-doto" />
-    {path === "" && (
+    {path === "" && !notFound && (
       <link
         rel="preload"
         as="fetch"
-        href={withBase("models/memoji.glb")}
+        href={withBase("models/memoji.bin")}
         crossorigin="anonymous"
       />
     )}
 
     <title>{title}</title>
 
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    {!notFound && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 
     <!-- Page-to-page view transitions: tag navigation types (lang / project-prev /
          project-next) and quiet skipped-animation promise rejections. -->
@@ -144,7 +167,8 @@ const jsonLd = {
         document.addEventListener(
           "click",
           function (ev) {
-            var a = ev.target && ev.target.closest ? ev.target.closest("[data-vt-type]") : null;
+            var a =
+              ev.target && ev.target.closest ? ev.target.closest("[data-vt-type]") : null;
             if (a) {
               try {
                 sessionStorage.setItem("vt_nav", a.getAttribute("data-vt-type") || "");
@@ -193,20 +217,32 @@ const jsonLd = {
       })();
     </script>
 
-    {path === "" && (
-      <script is:inline>
-        (function () {
-          try {
-            var reduced =
-              window.matchMedia &&
-              window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            if (!reduced && !window.location.hash && window.scrollY < 40) {
-              document.documentElement.dataset.cinemaStage = "act0";
-            }
-          } catch (e) {}
-        })();
-      </script>
+    {path === "" && !notFound && <script is:inline>
+      (function () {
+        try {
+          var reduced =
+            window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!reduced && !window.location.hash && window.scrollY < 40) {
+            document.documentElement.dataset.cinemaStage = "act0";
+          }
+        } catch (e) {}
+      })();
+    </script>}
+    {!notFound && (
+      <script type="application/json" id={I18N_SCRIPT_ID} set:html={i18nJson} />
     )}
+    <!-- Without JavaScript, entrance animations never run: show their end state. -->
+    <noscript>
+      <style is:inline>
+        [style*="opacity:0"],
+        [style*="opacity: 0"] {
+          opacity: 1 !important;
+          transform: none !important;
+          filter: none !important;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <a

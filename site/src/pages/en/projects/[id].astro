@@ -3,7 +3,10 @@ import ProjectPage from "@/components/ProjectPage.astro";
 import { RELEASED_PROJECTS } from "@/data/projects";
 
 export function getStaticPaths() {
-  return RELEASED_PROJECTS.map((project) => ({ params: { id: project.id }, props: { project } }));
+  return RELEASED_PROJECTS.map((project) => ({
+    params: { id: project.id },
+    props: { project },
+  }));
 }
 
 const { project } = Astro.props;

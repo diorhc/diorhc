@@ -9,8 +9,7 @@ export interface ProjectLink {
  * theme in public/projects/), or a small live HTML mock of its interface.
  */
 export type ProjectMedia =
-  | { kind: "image"; dark: string; light: string }
-  | { kind: "ytdl-ui" };
+  { kind: "image"; dark: string; light: string } | { kind: "ytdl-ui" };
 
 export interface ProjectItem {
   id: "youtube-plus" | "telegram-plus" | "ytdl" | "discord-plus";
@@ -31,7 +30,11 @@ export const PROJECTS: ProjectItem[] = [
   {
     id: "youtube-plus",
     title: "YouTube +",
-    media: { kind: "image", dark: "projects/youtube-dark.webp", light: "projects/youtube-light.webp" },
+    media: {
+      kind: "image",
+      dark: "projects/youtube-dark.webp",
+      light: "projects/youtube-light.webp",
+    },
     repoName: "YTP",
     bentoClass: "md:col-span-7",
     badge: { ru: "UserScript", en: "UserScript" },
@@ -68,7 +71,11 @@ export const PROJECTS: ProjectItem[] = [
   {
     id: "telegram-plus",
     title: "Telegram +",
-    media: { kind: "image", dark: "projects/telegram-dark.webp", light: "projects/telegram-light.webp" },
+    media: {
+      kind: "image",
+      dark: "projects/telegram-dark.webp",
+      light: "projects/telegram-light.webp",
+    },
     repoName: "TGP",
     bentoClass: "md:col-span-5",
     badge: { ru: "Web Script", en: "Web Script" },

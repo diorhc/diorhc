@@ -6,12 +6,7 @@ import {
   useState,
 } from "react";
 import { ArrowUpRight, ThumbsUp } from "lucide-react";
-import {
-  AnimatePresence,
-  MotionConfig,
-  motion,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import { SectionLabel } from "@/components/ui/section-label";
 import {
@@ -22,10 +17,13 @@ import {
   type ReviewScript,
 } from "@/data/reviews";
 import { type Lang } from "@/data/i18n";
+import { invalidatePageLayoutMetrics } from "@/lib/activeSection";
+import { type FrameState, onFrame } from "@/lib/frame";
 import { loadGreasyForkStats } from "@/lib/greasyfork";
 import { useLang, useT } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { triggerWorldImpulse, worldTelemetry } from "@/lib/worldBridge";
+import { ScatterReady } from "@/components/ui/scatter-ready";
 
 type ReviewFilter = "all" | ReviewScript;
 
@@ -111,7 +109,7 @@ function ReviewCard({
           target="_blank"
           rel="noopener noreferrer"
           tabIndex={inertDuplicate ? -1 : undefined}
-          className="inline-flex items-center gap-1 font-mono-code text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
+          className="-my-1 inline-flex min-h-6 items-center gap-1 py-1 font-mono-code text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
         >
           <span>{openOriginal}</span>
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -144,6 +142,7 @@ export function ReviewsSection({
     setHydrated(true);
   }, []);
 
+  const sectionRef = useRef<HTMLElement | null>(null);
   const row1Ref = useRef<HTMLDivElement | null>(null);
   const row2Ref = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(false);
@@ -182,21 +181,38 @@ export function ReviewsSection({
     []
   );
 
-  // Drive opposing-direction kinetic marquee rows with zero React re-renders
+  // Drive opposing-direction kinetic marquee rows with zero layout thrashing and offscreen pause
   useEffect(() => {
     if (!showMarquee) return;
     pausedRef.current = false;
 
-    let rafId = 0;
+    let stopTick: (() => void) | null = null;
     let x1 = 0;
     let x2 = 0;
+    let half1 = 0;
+    let half2 = 0;
     let speedFactor = 1;
     let smoothSkew = 0;
-    let lastTime = performance.now();
+    let inViewport = true;
 
-    const tick = (now: number) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
+    const measureWidths = () => {
+      half1 = row1Ref.current ? row1Ref.current.scrollWidth / 2 : 0;
+      half2 = row2Ref.current ? row2Ref.current.scrollWidth / 2 : 0;
+    };
+    measureWidths();
+
+    const ro = new ResizeObserver(measureWidths);
+    if (row1Ref.current) ro.observe(row1Ref.current);
+    if (row2Ref.current) ro.observe(row2Ref.current);
+
+    // Write phase of the shared frame loop: no layout reads in here.
+    const tick = (fs: FrameState): boolean => {
+      if (!inViewport || document.hidden) {
+        stopLoop();
+        return false;
+      }
+
+      const dt = fs.dt;
 
       const targetFactor = pausedRef.current ? 0 : 1;
       speedFactor += (targetFactor - speedFactor) * Math.min(1, dt * 7);
@@ -207,34 +223,64 @@ export function ReviewsSection({
       smoothSkew += (targetSkew - smoothSkew) * Math.min(1, dt * 8);
 
       const r1 = row1Ref.current;
-      if (r1) {
-        const half1 = r1.scrollWidth / 2;
-        if (half1 > 0) {
-          x1 -= (30 + scrollBoost) * speedFactor * dt;
-          while (x1 <= -half1) x1 += half1;
-          r1.style.transform = `translate3d(${x1.toFixed(2)}px, 0, 0) skewX(${smoothSkew.toFixed(2)}deg)`;
-        }
+      if (r1 && half1 > 0) {
+        x1 -= (30 + scrollBoost) * speedFactor * dt;
+        while (x1 <= -half1) x1 += half1;
+        r1.style.transform = `translate3d(${x1.toFixed(2)}px, 0, 0) skewX(${smoothSkew.toFixed(2)}deg)`;
       }
 
       const r2 = row2Ref.current;
-      if (r2) {
-        const half2 = r2.scrollWidth / 2;
-        if (half2 > 0) {
-          x2 += (24 + scrollBoost * 0.85) * speedFactor * dt;
-          while (x2 >= 0) x2 -= half2;
-          r2.style.transform = `translate3d(${x2.toFixed(2)}px, 0, 0) skewX(${(-smoothSkew).toFixed(2)}deg)`;
-        }
+      if (r2 && half2 > 0) {
+        x2 += (24 + scrollBoost * 0.85) * speedFactor * dt;
+        while (x2 >= 0) x2 -= half2;
+        r2.style.transform = `translate3d(${x2.toFixed(2)}px, 0, 0) skewX(${(-smoothSkew).toFixed(2)}deg)`;
       }
 
-      rafId = requestAnimationFrame(tick);
+      return true;
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const startLoop = () => {
+      if (!stopTick && inViewport && !document.hidden) {
+        stopTick = onFrame("write", tick);
+      }
+    };
+
+    const stopLoop = () => {
+      if (stopTick) {
+        stopTick();
+        stopTick = null;
+      }
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        inViewport = Boolean(entries[0]?.isIntersecting);
+        if (inViewport) startLoop();
+        else stopLoop();
+      },
+      { rootMargin: "160px 0px" }
+    );
+    if (sectionRef.current) io.observe(sectionRef.current);
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    startLoop();
+
+    return () => {
+      stopLoop();
+      ro.disconnect();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [showMarquee, lang]);
 
   const handleFilterClick = (next: ReviewFilter) => {
     setFilter(next);
+    requestAnimationFrame(() => invalidatePageLayoutMetrics());
     if (!prefersReducedMotion) {
       triggerWorldImpulse(0, 0, 0.7);
     }
@@ -244,22 +290,24 @@ export function ReviewsSection({
     if (prefersReducedMotion) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = ((rect.left + rect.width / 2) / Math.max(window.innerWidth, 1)) * 2 - 1;
-    const ny = -(((rect.top + rect.height / 2) / Math.max(window.innerHeight, 1)) * 2 - 1);
+    const ny = -(
+      ((rect.top + rect.height / 2) / Math.max(window.innerHeight, 1)) * 2 -
+      1
+    );
     triggerWorldImpulse(nx, ny, 0.25);
   };
 
   return (
     <MotionConfig reducedMotion="user">
+      <ScatterReady />
       <section
         id="reviews"
+        ref={sectionRef}
         aria-labelledby="reviews-title"
         className="relative py-24"
       >
         {/* Frameless Monumental Approval Showcase */}
-        <div
-          data-scatter-group=""
-          className="mx-auto w-full max-w-[1180px] px-5 sm:px-7"
-        >
+        <div data-scatter-group="" className="mx-auto w-full max-w-[1180px] px-5 sm:px-7">
           <div data-scatter="up" data-scatter-order="0">
             <SectionLabel id="reviews-title" text={t.reviews.eyebrow} />
           </div>
@@ -419,102 +467,102 @@ export function ReviewsSection({
         {/* Kinetic Dual-Row Opposite-Direction Marquee (All Reviews) OR Filtered Grid */}
         <div data-scatter-group="">
           <div data-scatter="up" data-scatter-order="0">
-        {showMarquee ? (
-          <div
-            key="reviews-marquee"
-            className="marquee-edge-mask mt-10 w-full overflow-hidden py-2"
-            onPointerEnter={() => {
-              pausedRef.current = true;
-            }}
-            onPointerLeave={() => {
-              pausedRef.current = false;
-            }}
-            onFocusCapture={() => {
-              pausedRef.current = true;
-            }}
-            onBlurCapture={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                pausedRef.current = false;
-              }
-            }}
-          >
-            {/* Row 1: moves left */}
-            <div ref={row1Ref} className="flex w-max will-change-transform">
-              {[0, 1].map((copyIdx) => (
-                <div
-                  key={copyIdx}
-                  aria-hidden={copyIdx === 1 || undefined}
-                  className="flex shrink-0 items-stretch gap-4 pr-4 sm:gap-5 sm:pr-5"
-                >
-                  {GREASYFORK_REVIEWS.map((review) => (
-                    <ReviewCard
-                      key={`r1-${copyIdx}-${review.id}`}
-                      review={review}
-                      lang={lang}
-                      verifiedTag={t.reviews.verifiedTag}
-                      openOriginal={t.reviews.openOriginal}
-                      inertDuplicate={copyIdx === 1}
-                      onHoverImpulse={handleCardHoverImpulse}
-                      className="w-[290px] shrink-0 sm:w-[370px] lg:w-[410px]"
-                    />
+            {showMarquee ? (
+              <div
+                key="reviews-marquee"
+                className="marquee-edge-mask mt-10 w-full overflow-hidden py-2"
+                onPointerEnter={() => {
+                  pausedRef.current = true;
+                }}
+                onPointerLeave={() => {
+                  pausedRef.current = false;
+                }}
+                onFocusCapture={() => {
+                  pausedRef.current = true;
+                }}
+                onBlurCapture={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    pausedRef.current = false;
+                  }
+                }}
+              >
+                {/* Row 1: moves left */}
+                <div ref={row1Ref} className="flex w-max will-change-transform">
+                  {[0, 1].map((copyIdx) => (
+                    <div
+                      key={copyIdx}
+                      aria-hidden={copyIdx === 1 || undefined}
+                      className="flex shrink-0 items-stretch gap-4 pr-4 sm:gap-5 sm:pr-5"
+                    >
+                      {GREASYFORK_REVIEWS.map((review) => (
+                        <ReviewCard
+                          key={`r1-${copyIdx}-${review.id}`}
+                          review={review}
+                          lang={lang}
+                          verifiedTag={t.reviews.verifiedTag}
+                          openOriginal={t.reviews.openOriginal}
+                          inertDuplicate={copyIdx === 1}
+                          onHoverImpulse={handleCardHoverImpulse}
+                          className="w-[290px] shrink-0 sm:w-[370px] lg:w-[410px]"
+                        />
+                      ))}
+                    </div>
                   ))}
                 </div>
-              ))}
-            </div>
 
-            {/* Row 2: moves right (offset order) */}
-            <div ref={row2Ref} className="mt-5 flex w-max will-change-transform">
-              {[0, 1].map((copyIdx) => (
-                <div
-                  key={copyIdx}
-                  aria-hidden={copyIdx === 1 || undefined}
-                  className="flex shrink-0 items-stretch gap-4 pr-4 sm:gap-5 sm:pr-5"
-                >
-                  {row2Reviews.map((review) => (
-                    <ReviewCard
-                      key={`r2-${copyIdx}-${review.id}`}
-                      review={review}
-                      lang={lang}
-                      verifiedTag={t.reviews.verifiedTag}
-                      openOriginal={t.reviews.openOriginal}
-                      inertDuplicate={copyIdx === 1}
-                      onHoverImpulse={handleCardHoverImpulse}
-                      className="w-[290px] shrink-0 sm:w-[370px] lg:w-[410px]"
-                    />
+                {/* Row 2: moves right (offset order) */}
+                <div ref={row2Ref} className="mt-5 flex w-max will-change-transform">
+                  {[0, 1].map((copyIdx) => (
+                    <div
+                      key={copyIdx}
+                      aria-hidden={copyIdx === 1 || undefined}
+                      className="flex shrink-0 items-stretch gap-4 pr-4 sm:gap-5 sm:pr-5"
+                    >
+                      {row2Reviews.map((review) => (
+                        <ReviewCard
+                          key={`r2-${copyIdx}-${review.id}`}
+                          review={review}
+                          lang={lang}
+                          verifiedTag={t.reviews.verifiedTag}
+                          openOriginal={t.reviews.openOriginal}
+                          inertDuplicate={copyIdx === 1}
+                          onHoverImpulse={handleCardHoverImpulse}
+                          className="w-[290px] shrink-0 sm:w-[370px] lg:w-[410px]"
+                        />
+                      ))}
+                    </div>
                   ))}
                 </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div
-            key="reviews-filtered"
-            className="mx-auto mt-8 w-full max-w-[1180px] px-5 sm:px-7"
-          >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              <AnimatePresence mode="popLayout" initial={false}>
-                {visibleReviews.map((review) => (
-                  <motion.div
-                    key={review.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.97 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.97 }}
-                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  >
-                    <ReviewCard
-                      review={review}
-                      lang={lang}
-                      verifiedTag={t.reviews.verifiedTag}
-                      openOriginal={t.reviews.openOriginal}
-                      onHoverImpulse={handleCardHoverImpulse}
-                    />
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-          </div>
-        )}
+              </div>
+            ) : (
+              <div
+                key="reviews-filtered"
+                className="mx-auto mt-8 w-full max-w-[1180px] px-5 sm:px-7"
+              >
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    {visibleReviews.map((review) => (
+                      <motion.div
+                        key={review.id}
+                        layout
+                        initial={{ opacity: 0, scale: 0.97 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.97 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        <ReviewCard
+                          review={review}
+                          lang={lang}
+                          verifiedTag={t.reviews.verifiedTag}
+                          openOriginal={t.reviews.openOriginal}
+                          onHoverImpulse={handleCardHoverImpulse}
+                        />
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>

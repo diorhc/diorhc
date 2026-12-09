@@ -1,7 +1,8 @@
 {
   "name": "Diorhc — Portfolio",
   "short_name": "Diorhc",
-  "description": "Diorhc — Full-stack developer, script author, and open-source contributor.",
+  "description": "Diorhc — разработчик браузерных скриптов, десктоп-приложений и open-source проектов: YouTube +, Telegram + и YTDL.",
+  "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -13,6 +14,24 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    },
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

@@ -2,7 +2,7 @@
 // diorhc.github.io is one origin for every GitHub Pages site of the account,
 // so only caches with this prefix are ever touched.
 const CACHE_PREFIX = "diorhc-portfolio-";
-const CACHE_NAME = `${CACHE_PREFIX}v9`;
+const CACHE_NAME = `${CACHE_PREFIX}v11`;
 const PRECACHE_URLS = ["./", "./index.html", "./manifest.json", "./favicon.svg"];
 // Hashed build assets change on every deploy; without a cap, old ones pile up.
 const MAX_ENTRIES = 80;

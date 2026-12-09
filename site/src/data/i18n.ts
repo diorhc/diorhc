@@ -111,10 +111,10 @@ export const translations = {
       refreshBtn: "Обновить с сервера",
       updatedPrefix: "Обновлено",
       dragHint: "Тяните сцену для вращения",
-      unsupportedChars:
-        "Символы вне 3D-алфавита (например эмодзи) пропускаются в сцене.",
+      unsupportedChars: "Символы вне 3D-алфавита (например эмодзи) пропускаются в сцене.",
       savedGlobal: "Надпись сохранена на общую 3D-доску для следующих гостей!",
-      savedLocal: "Сервер недоступен — сохранено только в вашем браузере (ссылкой поделиться можно).",
+      savedLocal:
+        "Сервер недоступен — сохранено только в вашем браузере (ссылкой поделиться можно).",
       sharedToast: "Ссылка с вашей 3D-надписью скопирована!",
       emptyToast: "Введите хотя бы 1 символ для 3D-надписи.",
       rateLimitToast: "Слишком часто — попробуйте через минуту.",
@@ -241,7 +241,8 @@ export const translations = {
       unsupportedChars:
         "Characters outside the 3D alphabet (like emoji) are skipped on stage.",
       savedGlobal: "Message published to the live 3D board for future visitors!",
-      savedLocal: "Server unavailable — saved in your browser only (link sharing still works).",
+      savedLocal:
+        "Server unavailable — saved in your browser only (link sharing still works).",
       sharedToast: "Shareable 3D message link copied!",
       emptyToast: "Enter at least 1 character first.",
       rateLimitToast: "Too fast — please try again in a minute.",
@@ -256,3 +257,9 @@ export const translations = {
     },
   },
 } as const;
+
+/** One language's dictionary. */
+export type Translations = (typeof translations)[Lang];
+
+/** Id of the inline JSON that hands the page's dictionary to the client. */
+export const I18N_SCRIPT_ID = "i18n-dict";

@@ -23,9 +23,13 @@
   --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.62);
 
   /* --font-inter etc. come from Astro's <Font> (family + metric-matched fallback) */
-  --font-sans: var(--font-inter, "Inter"), "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-space-grotesk, "Space Grotesk"), "Inter", system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono, "JetBrains Mono"), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans:
+    var(--font-inter, "Inter"), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display:
+    var(--font-space-grotesk, "Space Grotesk"), "Inter", system-ui, sans-serif;
+  --font-mono:
+    var(--font-jetbrains-mono, "JetBrains Mono"), ui-monospace, SFMono-Regular, Menlo,
+    monospace;
   --font-dot: var(--font-doto, "Doto"), "JetBrains Mono", ui-monospace, monospace;
 
   /* Motion scale: 150 press/tooltips, 200 hover and colour, 500 image zoom
@@ -130,7 +134,11 @@ body::before {
     linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
     linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
   background-size: 64px 64px;
-  -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 85% 70% at 50% 25%,
+    #000 35%,
+    transparent 100%
+  );
   mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
   opacity: 0.55;
 }
@@ -286,7 +294,9 @@ body::before {
 
 /* Hide floating chrome during Act 0 centerpiece opening; reveal smoothly on scroll */
 .cinema-chrome {
-  transition: opacity 420ms var(--ease-out), filter 420ms var(--ease-out);
+  transition:
+    opacity 420ms var(--ease-out),
+    filter 420ms var(--ease-out);
 }
 html[data-cinema-stage="act0"] .cinema-chrome {
   opacity: 0 !important;
@@ -296,6 +306,42 @@ html[data-cinema-stage="act0"] .cinema-chrome {
 html[data-cinema-stage="act0"] .cinema-act1 {
   opacity: 0;
   pointer-events: none;
+}
+
+/* Act 0 scroll cue: only on the text-free opening screen, after a beat */
+.cinema-scroll-cue {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 360ms var(--ease-out),
+    transform 360ms var(--ease-out);
+}
+html[data-cinema-stage="act0"] .cinema-scroll-cue {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 1100ms;
+}
+.scroll-cue-line {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: 36px;
+  overflow: hidden;
+  background: var(--border-subtle);
+}
+.scroll-cue-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: translateY(-100%);
+  animation: scroll-cue-drop 1.8s var(--ease-out) infinite;
+}
+@keyframes scroll-cue-drop {
+  60%,
+  100% {
+    transform: translateY(100%);
+  }
 }
 
 /* Pure-CSS 0ms Titanium Gyro Orbit pre-WebGL boot loader; implodes on worldReady */
@@ -319,6 +365,14 @@ html[data-cinema-stage="act0"]:not([data-world-ready="true"]) .boot-orbit {
   opacity: 1;
   transform: scale(1);
   filter: blur(0px);
+}
+html[data-world-ready="true"] .boot-orbit-spin-cw,
+html[data-world-ready="true"] .boot-orbit-spin-ccw,
+html[data-world-ready="true"] .boot-orbit-core,
+html:not([data-cinema-stage="act0"]) .boot-orbit-spin-cw,
+html:not([data-cinema-stage="act0"]) .boot-orbit-spin-ccw,
+html:not([data-cinema-stage="act0"]) .boot-orbit-core {
+  animation: none !important;
 }
 .boot-orbit-stage {
   width: 112px;

@@ -1,0 +1,1350 @@
+---
+// GitHub Pages serves this file for every missing path under /diorhc/.
+// Full-bleed interactive 3-mode WOW 404 showcase:
+//   01 Particles  — Physical spring-particle 404 + click laser shockwave
+//   02 Scanner    — Void coordinate scanner lens + click sonar reveal wave
+//   03 Gravity    — Voxel-block 404 with gravity drop, wall/floor/block bounce & magnetic reassemble
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { IndustrialCursor } from "@/components/IndustrialCursor";
+import { withBase } from "@/lib/utils";
+
+const copy = {
+  ru: {
+    pageTitle: "404 — Страница не найдена | diorhc",
+    heading: "Страница не найдена",
+    home: "На главную",
+    projects: "Все проекты",
+    langAria: "Switch to English",
+    themeAria: "Переключить тему",
+    soundOn: "Звук: включён",
+    soundOff: "Звук: выключен",
+    modes: {
+      particles: "01 Частицы",
+      scanner: "02 Сканер",
+      gravity: "03 Блоки",
+    },
+    actions: {
+      particles: "Импульс",
+      scanner: "Сонар",
+      gravityDrop: "Разрушить",
+      gravityReset: "Собрать",
+    },
+  },
+  en: {
+    pageTitle: "404 — Page not found | diorhc",
+    heading: "Page not found",
+    home: "Back to home",
+    projects: "All projects",
+    langAria: "Переключить на русский",
+    themeAria: "Toggle theme",
+    soundOn: "Audio: on",
+    soundOff: "Audio: off",
+    modes: {
+      particles: "01 Particles",
+      scanner: "02 Scanner",
+      gravity: "03 Gravity",
+    },
+    actions: {
+      particles: "Shockwave",
+      scanner: "Sonar",
+      gravityDrop: "Shatter",
+      gravityReset: "Reassemble",
+    },
+  },
+} as const;
+
+const links = {
+  ru: {
+    home: withBase(""),
+    projects: withBase("#projects"),
+  },
+  en: {
+    home: withBase("en/"),
+    projects: withBase("en/#projects"),
+  },
+} as const;
+---
+
+<BaseLayout lang="ru" title={copy.ru.pageTitle} description={copy.ru.heading} notFound>
+  <IndustrialCursor client:idle />
+
+  {/* Fullscreen Interactive Stage Canvas */}
+  <canvas
+    id="nf-stage"
+    aria-hidden="true"
+    class="fixed inset-0 z-10 h-full w-full touch-none select-none cursor-crosshair"
+  />
+
+  {/* Top Navigation & Theme/Lang Bar (matches main site chrome) */}
+  <header class="pointer-events-none fixed inset-x-0 top-3.5 z-40 mx-auto flex w-full max-w-[1180px] items-center justify-between gap-2.5 px-4 sm:top-5 sm:px-7">
+    <a
+      id="nf-brand-link"
+      href={links.ru.home}
+      class="pointer-events-auto inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--glass-bg)] px-4 font-mono-code text-xs font-semibold uppercase tracking-[0.16em] text-[var(--text-primary)] shadow-[var(--shadow-sm)] backdrop-blur-xl transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+    >
+      <span aria-hidden="true" class="text-[var(--accent)]">
+        &larr;
+      </span>
+      <span>DIORHC</span>
+    </a>
+
+    {/* Right Utility Controls (Audio + Lang + Theme matching UtilityBar) */}
+    <div
+      class="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--glass-bg)] p-1.5 shadow-[var(--shadow-sm)] backdrop-blur-xl"
+      role="toolbar"
+      aria-label="Controls"
+    >
+      <button
+        id="nf-audio-toggle"
+        type="button"
+        aria-pressed="false"
+        aria-label={copy.ru.soundOff}
+        title={copy.ru.soundOff}
+        class="relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-[var(--text-secondary)] transition-all hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] active:scale-95"
+      >
+        <svg
+          id="nf-icon-sound-on"
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="hidden h-4 w-4"
+        >
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <span
+          id="nf-sound-dot"
+          aria-hidden="true"
+          class="hidden absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
+        />
+        <svg
+          id="nf-icon-sound-off"
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="h-4 w-4"
+        >
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="22" x2="16" y1="9" y2="15" />
+          <line x1="16" x2="22" y1="9" y2="15" />
+        </svg>
+      </button>
+
+      <button
+        id="nf-lang-toggle"
+        type="button"
+        aria-label={copy.ru.langAria}
+        title={copy.ru.langAria}
+        class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full border border-transparent px-2.5 font-mono-code text-xs font-semibold tracking-wider text-[var(--text-primary)] transition-all hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] active:scale-95"
+      >
+        RU
+      </button>
+
+      <button
+        id="nf-theme-toggle"
+        type="button"
+        aria-label={copy.ru.themeAria}
+        title={copy.ru.themeAria}
+        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-[var(--text-primary)] transition-all hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] active:scale-95"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="hidden h-4 w-4 dark:block"
+        >
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="h-4 w-4 text-[var(--accent)] dark:hidden"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  {/* Frameless Bottom Cinema Control Strip (zero box border) */}
+  <main
+    id="main-content"
+    class="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[var(--bg-base)] via-[var(--bg-base)]/90 to-transparent pb-5 pt-10 sm:pb-7"
+  >
+    <h1 class="sr-only">404</h1>
+
+    <div class="mx-auto flex w-full max-w-[1180px] flex-col gap-3.5 px-5 sm:px-7 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4">
+      <div class="flex items-center justify-between gap-3 lg:contents">
+        {/* Left: Localized Heading */}
+        <div class="pointer-events-auto min-w-0 lg:justify-self-start">
+          {(["ru", "en"] as const).map((l) => (
+            <div data-lang={l} hidden={l === "en"}>
+              <h2 class="font-sans text-xl font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-2xl">
+                {copy[l].heading}
+              </h2>
+            </div>
+          ))}
+        </div>
+
+        {/* Center: Ultra-Minimalist Frameless Mode Switcher (01 02 03 + dot) */}
+        <div
+          id="nf-mode-tabs"
+          role="tablist"
+          aria-label="Signal mode"
+          class="pointer-events-auto inline-flex shrink-0 items-center gap-1 lg:justify-self-center"
+        >
+          {(["particles", "scanner", "gravity"] as const).map((m, idx) => (
+            <button
+              type="button"
+              role="tab"
+              data-mode-btn={m}
+              aria-label={copy.ru.modes[m]}
+              title={copy.ru.modes[m]}
+              aria-selected={idx === 0 ? "true" : "false"}
+              class:list={[
+                "nf-mode-btn inline-flex min-h-8 cursor-pointer flex-col items-center justify-center gap-0.5 px-2 font-mono-code text-[11px] font-semibold leading-none tracking-[0.14em] transition-colors active:scale-95",
+                idx === 0
+                  ? "text-[var(--accent)]"
+                  : "text-[var(--text-muted)]/65 hover:text-[var(--text-primary)]",
+              ]}
+            >
+              <span>{String(idx + 1).padStart(2, "0")}</span>
+              <span
+                aria-hidden="true"
+                class:list={[
+                  "nf-mode-dot h-1 w-1 rounded-full bg-[var(--accent)] transition-all",
+                  idx === 0 ? "opacity-100 scale-100" : "opacity-0 scale-50",
+                ]}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Right: Primary CTAs & Mode Trigger */}
+      <div class="pointer-events-auto lg:justify-self-end">
+        {(["ru", "en"] as const).map((l) => {
+          const t = copy[l];
+          const urlSet = links[l];
+          return (
+            <div data-lang={l} hidden={l === "en"}>
+              <div class="flex flex-wrap items-center gap-2">
+                <a
+                  href={urlSet.home}
+                  class="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-fg)] transition-transform hover:-translate-y-0.5 active:scale-[0.98] sm:text-sm"
+                >
+                  <span>{t.home}</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </a>
+                <a
+                  href={urlSet.projects}
+                  class="inline-flex h-10 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-primary)] backdrop-blur-md transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] sm:text-sm"
+                >
+                  {t.projects}
+                </a>
+                <button
+                  type="button"
+                  data-nf-action="true"
+                  class="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 font-mono-code text-xs font-semibold text-[var(--accent)] backdrop-blur-md transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-fg)] active:scale-[0.97]"
+                >
+                  <span class="nf-action-label">{t.actions.particles}</span>
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </main>
+
+  <script
+    is:inline
+    define:vars={{
+      ruHome: links.ru.home,
+      enHome: links.en.home,
+      copyJson: JSON.stringify(copy),
+    }}
+  >
+    (function () {
+      var COPY = JSON.parse(copyJson);
+      var MODES = ["particles", "scanner", "gravity"];
+
+      var path = location.pathname;
+      var search = location.search || "";
+      var ref = document.referrer || "";
+
+      var lang =
+        /\/en(\/|$)/.test(path) ||
+        /[?&]lang=en(?:&|$)/i.test(search) ||
+        /\/en(\/|$)/.test(ref)
+          ? "en"
+          : "ru";
+
+      var params = new URLSearchParams(search);
+      var paramMode = params.get("mode");
+      var mode = "particles";
+      if (MODES.indexOf(paramMode) !== -1) {
+        mode = paramMode;
+      } else {
+        var prevMode = "";
+        try {
+          prevMode = sessionStorage.getItem("nf_last_mode") || "";
+        } catch (e) {}
+        var pool = MODES.filter(function (m) {
+          return m !== prevMode;
+        });
+        mode = pool[Math.floor(Math.random() * pool.length)] || "particles";
+      }
+      try {
+        sessionStorage.setItem("nf_last_mode", mode);
+      } catch (e) {}
+
+      var audioBtn = document.getElementById("nf-audio-toggle");
+      var soundIconOn = document.getElementById("nf-icon-sound-on");
+      var soundIconOff = document.getElementById("nf-icon-sound-off");
+      var soundDot = document.getElementById("nf-sound-dot");
+      var langBtn = document.getElementById("nf-lang-toggle");
+      var brandLink = document.getElementById("nf-brand-link");
+      var themeBtn = document.getElementById("nf-theme-toggle");
+      var modeBtns = Array.prototype.slice.call(
+        document.querySelectorAll("[data-mode-btn]")
+      );
+      var actionBtns = Array.prototype.slice.call(
+        document.querySelectorAll("[data-nf-action]")
+      );
+
+      var sfxOn = false;
+      try {
+        sfxOn = localStorage.getItem("sfx") === "on";
+      } catch (e) {}
+
+      var ac = null;
+      var bus = null;
+      var sfxUnlocked = false;
+
+      function withAudio(fn) {
+        if (typeof window === "undefined") return;
+        if (!ac) {
+          var Ctor = window.AudioContext || window["webkitAudioContext"];
+          if (!Ctor) return;
+          try {
+            ac = new Ctor({ latencyHint: "interactive" });
+            bus = ac.createGain();
+            bus.gain.setValueAtTime(0.8, ac.currentTime);
+            bus.connect(ac.destination);
+          } catch (e) {
+            return;
+          }
+        }
+        var run = function () {
+          if (!sfxUnlocked && ac && bus) {
+            sfxUnlocked = true;
+            try {
+              var b = ac.createBuffer(1, 1, ac.sampleRate || 44100);
+              var s = ac.createBufferSource();
+              s.buffer = b;
+              s.connect(bus);
+              s.start(0);
+            } catch (e) {}
+          }
+          if (ac && bus && ac.state === "running") fn(ac, bus);
+        };
+        if (ac.state === "running") run();
+        else if (ac.state === "suspended")
+          ac.resume()
+            .then(run)
+            .catch(function () {});
+      }
+
+      function nfTone(ctx, dest, f0, f1, dur, peak, type, delay) {
+        try {
+          var t0 = ctx.currentTime + (delay || 0);
+          var osc = ctx.createOscillator();
+          var g = ctx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(f0, t0);
+          if (f1 !== f0)
+            osc.frequency.exponentialRampToValueAtTime(Math.max(f1, 36), t0 + dur);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(peak, t0 + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(g);
+          g.connect(dest);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.015);
+        } catch (e) {}
+      }
+
+      function playNfSfx(kind, force) {
+        if (!sfxOn && !force) return;
+        withAudio(function (ctx, dest) {
+          if (kind === "enable") {
+            nfTone(ctx, dest, 523.25, 659.25, 0.06, 0.09, "triangle", 0);
+            nfTone(ctx, dest, 783.99, 1046.5, 0.09, 0.08, "sine", 0.045);
+          } else if (kind === "disable") {
+            nfTone(ctx, dest, 620, 320, 0.065, 0.075, "sine", 0);
+          } else if (kind === "click") {
+            nfTone(ctx, dest, 195, 72, 0.045, 0.12, "triangle", 0);
+            nfTone(ctx, dest, 1380, 960, 0.02, 0.06, "sine", 0);
+          } else if (kind === "mode") {
+            nfTone(ctx, dest, 440, 580, 0.055, 0.08, "triangle", 0);
+          } else if (kind === "particles") {
+            nfTone(ctx, dest, 160, 48, 0.18, 0.14, "sine", 0);
+            nfTone(ctx, dest, 980, 1480, 0.11, 0.06, "triangle", 0.02);
+          } else if (kind === "scanner") {
+            nfTone(ctx, dest, 1320, 1316, 0.16, 0.085, "sine", 0);
+            nfTone(ctx, dest, 880, 876, 0.18, 0.045, "sine", 0.09);
+          } else if (kind === "gravityShatter") {
+            nfTone(ctx, dest, 220, 58, 0.16, 0.15, "sawtooth", 0);
+            nfTone(ctx, dest, 520, 180, 0.09, 0.07, "triangle", 0.02);
+            nfTone(ctx, dest, 340, 120, 0.09, 0.055, "triangle", 0.06);
+          } else if (kind === "gravityReset") {
+            nfTone(ctx, dest, 360, 720, 0.09, 0.085, "triangle", 0);
+            nfTone(ctx, dest, 720, 1080, 0.11, 0.065, "sine", 0.055);
+          } else if (kind === "theme") {
+            nfTone(ctx, dest, 420, 640, 0.09, 0.075, "sine", 0);
+          }
+        });
+      }
+
+      var reduced =
+        window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      var blocksShattered = false;
+      var blocksReassembling = false;
+
+      function currentActionLabel(t) {
+        if (mode === "gravity") {
+          return blocksShattered ? t.actions.gravityReset : t.actions.gravityDrop;
+        }
+        return t.actions[mode];
+      }
+
+      function updateActionLabels() {
+        var lbl = currentActionLabel(COPY[lang]);
+        document.querySelectorAll(".nf-action-label").forEach(function (span) {
+          span.textContent = lbl;
+        });
+      }
+
+      function syncChrome() {
+        var t = COPY[lang];
+        document.documentElement.lang = lang;
+        document.title = t.pageTitle;
+
+        document.querySelectorAll("[data-lang]").forEach(function (node) {
+          node.hidden = node.getAttribute("data-lang") !== lang;
+        });
+
+        if (audioBtn) {
+          var sLbl = sfxOn ? t.soundOn : t.soundOff;
+          audioBtn.setAttribute("aria-pressed", sfxOn ? "true" : "false");
+          audioBtn.setAttribute("aria-label", sLbl);
+          audioBtn.setAttribute("title", sLbl);
+          if (sfxOn) {
+            audioBtn.className =
+              "relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] transition-all hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] active:scale-95";
+          } else {
+            audioBtn.className =
+              "relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-transparent text-[var(--text-secondary)] transition-all hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] active:scale-95";
+          }
+          if (soundIconOn) soundIconOn.classList.toggle("hidden", !sfxOn);
+          if (soundIconOff) soundIconOff.classList.toggle("hidden", sfxOn);
+          if (soundDot) soundDot.classList.toggle("hidden", !sfxOn);
+        }
+        if (langBtn) {
+          langBtn.textContent = lang.toUpperCase();
+          langBtn.setAttribute("aria-label", t.langAria);
+          langBtn.setAttribute("title", t.langAria);
+        }
+        if (brandLink) {
+          brandLink.setAttribute("href", lang === "en" ? enHome : ruHome);
+        }
+        if (themeBtn) {
+          themeBtn.setAttribute("aria-label", t.themeAria);
+          themeBtn.setAttribute("title", t.themeAria);
+        }
+        modeBtns.forEach(function (btn) {
+          var m = btn.getAttribute("data-mode-btn");
+          var active = m === mode;
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+          btn.setAttribute("aria-label", t.modes[m]);
+          btn.setAttribute("title", t.modes[m]);
+          if (active) {
+            btn.className =
+              "nf-mode-btn inline-flex min-h-8 cursor-pointer flex-col items-center justify-center gap-0.5 px-2 font-mono-code text-[11px] font-semibold leading-none tracking-[0.14em] transition-colors active:scale-95 text-[var(--accent)]";
+          } else {
+            btn.className =
+              "nf-mode-btn inline-flex min-h-8 cursor-pointer flex-col items-center justify-center gap-0.5 px-2 font-mono-code text-[11px] font-semibold leading-none tracking-[0.14em] transition-colors active:scale-95 text-[var(--text-muted)]/65 hover:text-[var(--text-primary)]";
+          }
+          var dot = btn.querySelector(".nf-mode-dot");
+          if (dot) {
+            dot.className =
+              "nf-mode-dot h-1 w-1 rounded-full bg-[var(--accent)] transition-all " +
+              (active ? "opacity-100 scale-100" : "opacity-0 scale-50");
+          }
+        });
+
+        updateActionLabels();
+      }
+
+      // ---------- Unified Canvas Engine for All 3 Live Modes ----------
+      var canvas = document.getElementById("nf-stage");
+      if (!canvas || !canvas.getContext) {
+        syncChrome();
+        return;
+      }
+      var ctx = canvas.getContext("2d");
+      if (!ctx) {
+        syncChrome();
+        return;
+      }
+
+      var W = 0;
+      var H = 0;
+      var DPR = 1;
+      var topClear = 78;
+      var floorY = 600;
+      var stageCenterY = 320;
+
+      var mouseX = -9999;
+      var mouseY = -9999;
+      var prevMouseX = -9999;
+      var prevMouseY = -9999;
+      var pointerSpeed = 0;
+      var pointerMoved = false;
+
+      // Mode 1 state: Particles
+      var particles = [];
+      var dust = [];
+      var shockwaves = [];
+
+      // Mode 2 state: Void Scanner
+      var scanX = 0;
+      var scanY = 0;
+      var scanWaves = [];
+
+      // Mode 3 state: Gravity Voxel Blocks
+      var blocks = [];
+      var blockSize = 18;
+
+      function isLightTheme() {
+        return document.documentElement.getAttribute("data-theme") === "light";
+      }
+
+      function palette() {
+        var light = isLightTheme();
+        return {
+          light: light,
+          primary: light ? "#09090b" : "#fafafa",
+          primaryRgb: light ? "9, 9, 11" : "250, 250, 250",
+          accent: light ? "#3f680c" : "#a3e635",
+          accentRgb: light ? "63, 104, 12" : "163, 230, 53",
+          muted: light ? "rgba(9, 9, 11, 0.14)" : "rgba(255, 255, 255, 0.12)",
+          ghostOutline: light ? "rgba(9, 9, 11, 0.12)" : "rgba(255, 255, 255, 0.11)",
+          lensBg: light ? "rgba(255, 255, 255, 0.92)" : "rgba(12, 12, 16, 0.92)",
+          blockStroke: light ? "rgba(9, 9, 11, 0.18)" : "rgba(255, 255, 255, 0.16)",
+        };
+      }
+
+      function updateMetrics() {
+        W = Math.max(window.innerWidth, 320);
+        H = Math.max(window.innerHeight, 320);
+        DPR = Math.min(window.devicePixelRatio || 1, W < 768 ? 1.5 : 2);
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        topClear = W < 640 ? 72 : 76;
+        var bottomEl = document.getElementById("main-content");
+        var bottomH = bottomEl ? bottomEl.offsetHeight : W < 640 ? 136 : 96;
+        floorY = Math.max(topClear + 180, H - Math.min(bottomH * 0.85, H * 0.34));
+        stageCenterY = (topClear + floorY) * 0.5;
+
+        if (!pointerMoved) {
+          scanX = W * 0.5;
+          scanY = stageCenterY;
+        }
+      }
+
+      function buildParticles() {
+        particles = [];
+        dust = [];
+
+        var off = document.createElement("canvas");
+        var octx = off.getContext("2d");
+        if (!octx) return;
+
+        var ow = Math.min(900, Math.max(320, Math.round(W)));
+        var oh = Math.round(Math.min(440, Math.max(200, floorY - topClear)));
+        off.width = ow;
+        off.height = oh;
+
+        var fontSize = Math.round(Math.min(ow * 0.38, oh * 0.82));
+        octx.clearRect(0, 0, ow, oh);
+        octx.fillStyle = "#fff";
+        octx.textAlign = "center";
+        octx.textBaseline = "middle";
+        octx.font =
+          "800 " + fontSize + 'px "Space Grotesk", "Inter", system-ui, sans-serif';
+        octx.fillText("404", ow / 2, oh / 2);
+
+        var img = octx.getImageData(0, 0, ow, oh).data;
+        var gap = W < 640 ? 5 : 6;
+        var scaleX = (W < 640 ? W * 0.92 : Math.min(W * 0.82, 980)) / ow;
+        var scaleY = scaleX;
+        var offsetX = W / 2 - (ow * scaleX) / 2;
+        var offsetY = stageCenterY - (oh * scaleY) / 2;
+
+        for (var y = 0; y < oh; y += gap) {
+          for (var x = 0; x < ow; x += gap) {
+            var a = img[(y * ow + x) * 4 + 3];
+            if (a < 130) continue;
+
+            // Detect edge pixels to tint edges & scattered sparkles Electric Lime
+            var leftA = x >= gap ? img[(y * ow + (x - gap)) * 4 + 3] : 0;
+            var rightA = x + gap < ow ? img[(y * ow + (x + gap)) * 4 + 3] : 0;
+            var upA = y >= gap ? img[((y - gap) * ow + x) * 4 + 3] : 0;
+            var downA = y + gap < oh ? img[((y + gap) * ow + x) * 4 + 3] : 0;
+            var isEdge = leftA < 100 || rightA < 100 || upA < 100 || downA < 100;
+
+            var hx = offsetX + x * scaleX;
+            var hy = offsetY + y * scaleY;
+            var scatterAngle = Math.random() * Math.PI * 2;
+            var scatterR = reduced ? 0 : 35 + Math.random() * 140;
+
+            particles.push({
+              hx: hx,
+              hy: hy,
+              x: hx + Math.cos(scatterAngle) * scatterR,
+              y: hy + Math.sin(scatterAngle) * scatterR,
+              vx: 0,
+              vy: 0,
+              size: isEdge ? 2.2 : 1.7 + Math.random() * 0.9,
+              isAccent: isEdge ? Math.random() < 0.55 : Math.random() < 0.08,
+              phase: Math.random() * Math.PI * 2,
+            });
+          }
+        }
+
+        var dustCount = W < 640 ? 28 : 56;
+        for (var d = 0; d < dustCount; d++) {
+          dust.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            vx: (Math.random() - 0.5) * 16,
+            vy: (Math.random() - 0.5) * 14,
+            r: 1 + Math.random() * 1.4,
+            accent: d % 4 === 0,
+          });
+        }
+      }
+
+      // 5x7 crisp dot-matrix digits for "4", "0", "4" (Mode 3 Gravity Shatter)
+      var MATRIX_GLYPHS = {
+        4: ["00011", "00111", "01101", "11001", "11111", "00001", "00001"],
+        0: ["01110", "11011", "11011", "11011", "11011", "11011", "01110"],
+      };
+
+      function buildGravityBlocks() {
+        blocks = [];
+        blocksShattered = false;
+        blocksReassembling = false;
+
+        var totalCols = 5 + 2 + 5 + 2 + 5; // 19 cells wide
+        var totalRows = 7;
+        var availW = W < 640 ? W * 0.78 : Math.min(W * 0.62, 720);
+        var availH = Math.max(140, (floorY - topClear) * 0.66);
+        var cell = Math.floor(Math.min(availW / totalCols, availH / totalRows));
+        cell = Math.max(10, Math.min(cell, 34));
+        var step = cell + Math.max(2, Math.round(cell * 0.14));
+        blockSize = cell;
+
+        var originX = W / 2 - ((totalCols - 1) * step) / 2;
+        var originY = stageCenterY - ((totalRows - 1) * step) / 2;
+
+        var digits = [
+          { rows: MATRIX_GLYPHS["4"], colOff: 0 },
+          { rows: MATRIX_GLYPHS["0"], colOff: 7 },
+          { rows: MATRIX_GLYPHS["4"], colOff: 14 },
+        ];
+
+        for (var g = 0; g < digits.length; g++) {
+          var dig = digits[g];
+          for (var r = 0; r < 7; r++) {
+            for (var c = 0; c < 5; c++) {
+              if (dig.rows[r][c] !== "1") continue;
+              var hx = originX + (dig.colOff + c) * step;
+              var hy = originY + r * step;
+              var isLime =
+                (g === 1 && (r === 0 || r === 6)) ||
+                (r === 4 && c === 4) ||
+                Math.random() < 0.16;
+              blocks.push({
+                hx: hx,
+                hy: hy,
+                x: hx,
+                y: hy,
+                vx: 0,
+                vy: 0,
+                angle: 0,
+                va: 0,
+                isAccent: isLime,
+                seed: Math.random() * Math.PI * 2,
+              });
+            }
+          }
+        }
+      }
+
+      function rebuildCurrentMode() {
+        updateMetrics();
+        if (mode === "particles") buildParticles();
+        else if (mode === "gravity") buildGravityBlocks();
+        if (reduced) renderOnce(performance.now());
+      }
+
+      function fireShockwave(cx, cy) {
+        if (mode === "particles") {
+          playNfSfx("particles");
+          shockwaves.push({
+            x: cx,
+            y: cy,
+            r: 10,
+            maxR: Math.hypot(W, H) * 0.72,
+            alive: true,
+          });
+          for (var i = 0; i < particles.length; i++) {
+            var p = particles[i];
+            var dx = p.x - cx;
+            var dy = p.y - cy;
+            var d = Math.max(12, Math.hypot(dx, dy));
+            if (d < 360) {
+              var boost = ((360 - d) / 360) * 26;
+              p.vx += (dx / d) * boost + (Math.random() - 0.5) * 4;
+              p.vy += (dy / d) * boost + (Math.random() - 0.5) * 4;
+            }
+          }
+        } else if (mode === "scanner") {
+          playNfSfx("scanner");
+          scanWaves.push({ x: cx, y: cy, r: 12, maxR: Math.hypot(W, H) * 0.75 });
+        } else if (mode === "gravity") {
+          playNfSfx("gravityShatter");
+          blocksReassembling = false;
+          if (!blocksShattered) {
+            blocksShattered = true;
+            updateActionLabels();
+            for (var b = 0; b < blocks.length; b++) {
+              var blk = blocks[b];
+              var dx2 = blk.x - cx;
+              var dy2 = blk.y - cy;
+              var dist2 = Math.max(24, Math.hypot(dx2, dy2));
+              var force = 420 + (Math.max(0, 320 - dist2) / 320) * 620;
+              blk.vx = (dx2 / dist2) * force + (Math.random() - 0.5) * 220;
+              blk.vy = (dy2 / dist2) * force - 260 - Math.random() * 220;
+              blk.va = (Math.random() - 0.5) * 9;
+            }
+          } else {
+            for (var k = 0; k < blocks.length; k++) {
+              var bl = blocks[k];
+              var rx = bl.x - cx;
+              var ry = bl.y - cy;
+              var rd = Math.max(24, Math.hypot(rx, ry));
+              if (rd < 360) {
+                var imp = ((360 - rd) / 360) * 980;
+                bl.vx += (rx / rd) * imp;
+                bl.vy += (ry / rd) * imp - 340;
+                bl.va += (Math.random() - 0.5) * 11;
+              }
+            }
+          }
+        }
+      }
+
+      function stepAndDrawParticles(dt, tSec, pal) {
+        var rRepel = W < 640 ? 96 : 138;
+        var rRepelSq = rRepel * rRepel;
+
+        // Ambient dust
+        for (var d = 0; d < dust.length; d++) {
+          var du = dust[d];
+          if (!reduced) {
+            du.x += du.vx * dt;
+            du.y += du.vy * dt;
+            if (du.x < 0) du.x = W;
+            if (du.x > W) du.x = 0;
+            if (du.y < 0) du.y = H;
+            if (du.y > H) du.y = 0;
+          }
+          ctx.fillStyle = du.accent
+            ? "rgba(" + pal.accentRgb + ", 0.38)"
+            : "rgba(" + pal.primaryRgb + ", 0.14)";
+          ctx.beginPath();
+          ctx.arc(du.x, du.y, du.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Expanding Laser Shockwave rings
+        for (var s = shockwaves.length - 1; s >= 0; s--) {
+          var sw = shockwaves[s];
+          sw.r += 1180 * dt;
+          var alpha = Math.max(0, 1 - sw.r / sw.maxR);
+          if (alpha <= 0.01) {
+            shockwaves.splice(s, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.strokeStyle =
+            "rgba(" + pal.accentRgb + ", " + (alpha * 0.72).toFixed(3) + ")";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Physical spring particles forming giant 404
+        var spring = 1 - Math.exp(-7.5 * dt);
+        var damp = Math.pow(0.86, dt * 60);
+
+        for (var i = 0; i < particles.length; i++) {
+          var p = particles[i];
+          if (!reduced) {
+            var breatheX = Math.cos(tSec * 1.3 + p.phase) * 1.4;
+            var breatheY = Math.sin(tSec * 1.5 + p.phase) * 1.4;
+            p.vx += (p.hx + breatheX - p.x) * spring * 0.85;
+            p.vy += (p.hy + breatheY - p.y) * spring * 0.85;
+
+            // Mouse radial + curl repulsion
+            var dx = p.x - mouseX;
+            var dy = p.y - mouseY;
+            var d2 = dx * dx + dy * dy;
+            if (d2 < rRepelSq && d2 > 0.5) {
+              var dist = Math.sqrt(d2);
+              var push = (1 - dist / rRepel) * (5.2 + Math.min(pointerSpeed * 0.14, 7));
+              var nx = dx / dist;
+              var ny = dy / dist;
+              p.vx += (nx * 1.15 - ny * 0.45) * push;
+              p.vy += (ny * 1.15 + nx * 0.45) * push;
+            }
+
+            // Shockwave ring impulse
+            for (var k = 0; k < shockwaves.length; k++) {
+              var ring = shockwaves[k];
+              var rdx = p.x - ring.x;
+              var rdy = p.y - ring.y;
+              var rd = Math.sqrt(rdx * rdx + rdy * rdy);
+              var band = Math.abs(rd - ring.r);
+              if (band < 36 && rd > 1) {
+                var f = (1 - band / 36) * 4.5;
+                p.vx += (rdx / rd) * f;
+                p.vy += (rdy / rd) * f;
+              }
+            }
+
+            p.vx *= damp;
+            p.vy *= damp;
+            p.x += p.vx;
+            p.y += p.vy;
+          }
+
+          var speed = Math.hypot(p.vx, p.vy);
+          var excited = Math.min(1, speed / 9);
+          var colRgb = p.isAccent || excited > 0.35 ? pal.accentRgb : pal.primaryRgb;
+          var alphaP = p.isAccent ? 0.92 : 0.72 + excited * 0.28;
+          ctx.fillStyle = "rgba(" + colRgb + ", " + alphaP.toFixed(2) + ")";
+          var sz = p.size + excited * 1.4;
+          ctx.fillRect(p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+        }
+      }
+
+      function stepAndDrawScanner(dt, tSec, pal) {
+        var targetX = pointerMoved
+          ? mouseX
+          : W * 0.5 + Math.cos(tSec * 0.85) * Math.min(W * 0.24, 240);
+        var targetY = pointerMoved
+          ? Math.min(Math.max(mouseY, topClear + 40), floorY - 30)
+          : stageCenterY +
+            Math.sin(tSec * 1.15) * Math.min((floorY - topClear) * 0.16, 56);
+
+        if (reduced) {
+          scanX = W * 0.5;
+          scanY = stageCenterY;
+        } else {
+          var follow = 1 - Math.exp(-14 * dt);
+          scanX += (targetX - scanX) * follow;
+          scanY += (targetY - scanY) * follow;
+        }
+
+        var fontSize = Math.round(
+          Math.min(W * 0.34, Math.max(130, (floorY - topClear) * 0.7))
+        );
+        var lensR = Math.round(Math.min(190, W * 0.31));
+
+        // 1. Faint ghostly outline layer across whole screen
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font =
+          "800 " + fontSize + 'px "Space Grotesk", "Inter", system-ui, sans-serif';
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = pal.ghostOutline;
+        ctx.strokeText("404", W / 2, stageCenterY);
+
+        ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+        ctx.fillStyle = pal.muted;
+        ctx.textAlign = "left";
+        ctx.fillText("SECTOR // 04", Math.max(24, W * 0.08), topClear + 28);
+        ctx.textAlign = "right";
+        ctx.fillText("SIGNAL 0.00 dB", Math.min(W - 24, W * 0.92), topClear + 28);
+        ctx.restore();
+
+        // 2. Sonar sweep wave rings illuminating hidden 404
+        for (var i = scanWaves.length - 1; i >= 0; i--) {
+          var sw = scanWaves[i];
+          sw.r += 960 * dt;
+          var waveAlpha = Math.max(0, 1 - sw.r / sw.maxR);
+          if (waveAlpha <= 0.01) {
+            scanWaves.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.arc(sw.x, sw.y, Math.max(0, sw.r - 90), 0, Math.PI * 2, true);
+          ctx.clip();
+
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font =
+            "800 " + fontSize + 'px "Space Grotesk", "Inter", system-ui, sans-serif';
+          ctx.fillStyle =
+            "rgba(" + pal.accentRgb + ", " + (waveAlpha * 0.85).toFixed(3) + ")";
+          ctx.fillText("404", W / 2, stageCenterY);
+          ctx.restore();
+
+          ctx.save();
+          ctx.strokeStyle =
+            "rgba(" + pal.accentRgb + ", " + (waveAlpha * 0.75).toFixed(3) + ")";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 3. Circular Scanner Lens clipping bright illuminated monument + fine scanlines
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(scanX, scanY, lensR, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = pal.lensBg;
+        ctx.fillRect(scanX - lensR, scanY - lensR, lensR * 2, lensR * 2);
+
+        // Micro scan grid inside lens
+        ctx.strokeStyle = "rgba(" + pal.accentRgb + ", 0.14)";
+        ctx.lineWidth = 1;
+        for (
+          var gx = Math.floor((scanX - lensR) / 24) * 24;
+          gx < scanX + lensR;
+          gx += 24
+        ) {
+          ctx.beginPath();
+          ctx.moveTo(gx, scanY - lensR);
+          ctx.lineTo(gx, scanY + lensR);
+          ctx.stroke();
+        }
+        for (
+          var gy = Math.floor((scanY - lensR) / 24) * 24;
+          gy < scanY + lensR;
+          gy += 24
+        ) {
+          ctx.beginPath();
+          ctx.moveTo(scanX - lensR, gy);
+          ctx.lineTo(scanX + lensR, gy);
+          ctx.stroke();
+        }
+
+        // Illuminated 404 inside lens
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font =
+          "800 " + fontSize + 'px "Space Grotesk", "Inter", system-ui, sans-serif';
+        ctx.fillStyle = pal.accent;
+        ctx.fillText("404", W / 2 + 2, stageCenterY + 2);
+        ctx.fillStyle = pal.primary;
+        ctx.fillText("404", W / 2, stageCenterY);
+        ctx.restore();
+
+        // 4. Fullscreen X/Y crosshair lines & rotating tick ring
+        ctx.save();
+        ctx.strokeStyle = "rgba(" + pal.accentRgb + ", 0.22)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo(0, scanY);
+        ctx.lineTo(W, scanY);
+        ctx.moveTo(scanX, 0);
+        ctx.lineTo(scanX, H);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Outer lens ring
+        ctx.strokeStyle = "rgba(" + pal.accentRgb + ", 0.72)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(scanX, scanY, lensR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Rotating tick marks on ring
+        ctx.translate(scanX, scanY);
+        ctx.rotate(tSec * 0.35);
+        for (var tick = 0; tick < 12; tick++) {
+          ctx.rotate(Math.PI / 6);
+          ctx.beginPath();
+          ctx.moveTo(lensR - 6, 0);
+          ctx.lineTo(lensR + 5, 0);
+          ctx.strokeStyle =
+            tick % 3 === 0 ? pal.accent : "rgba(" + pal.primaryRgb + ", 0.35)";
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Coordinate readout next to lens
+        ctx.save();
+        ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+        ctx.fillStyle = pal.accent;
+        var labelX = Math.min(W - 110, scanX + lensR + 10);
+        var labelY = Math.max(topClear + 20, scanY - lensR * 0.45);
+        if (scanX + lensR + 110 > W) labelX = Math.max(16, scanX - lensR - 102);
+        ctx.fillText(
+          "X:" +
+            String(Math.round(scanX)).padStart(4, "0") +
+            " Y:" +
+            String(Math.round(scanY)).padStart(4, "0"),
+          labelX,
+          labelY
+        );
+        ctx.restore();
+      }
+
+      function stepAndDrawGravity(dt, pal) {
+        var half = blockSize * 0.5;
+        var ground = floorY - 6;
+
+        // Draw subtle ground datum line
+        ctx.save();
+        ctx.strokeStyle = pal.muted;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(24, ground);
+        ctx.lineTo(W - 24, ground);
+        ctx.stroke();
+        ctx.restore();
+
+        if (!reduced) {
+          if (blocksReassembling) {
+            var allLocked = true;
+            var pull = 1 - Math.exp(-10 * dt);
+            for (var i = 0; i < blocks.length; i++) {
+              var b = blocks[i];
+              b.x += (b.hx - b.x) * pull;
+              b.y += (b.hy - b.y) * pull;
+              b.angle += (0 - b.angle) * pull;
+              if (
+                Math.abs(b.hx - b.x) > 0.6 ||
+                Math.abs(b.hy - b.y) > 0.6 ||
+                Math.abs(b.angle) > 0.02
+              ) {
+                allLocked = false;
+              }
+            }
+            if (allLocked) {
+              blocksShattered = false;
+              blocksReassembling = false;
+              updateActionLabels();
+              for (var r = 0; r < blocks.length; r++) {
+                blocks[r].x = blocks[r].hx;
+                blocks[r].y = blocks[r].hy;
+                blocks[r].vx = 0;
+                blocks[r].vy = 0;
+                blocks[r].angle = 0;
+                blocks[r].va = 0;
+              }
+            }
+          } else if (blocksShattered) {
+            var g = 1750;
+            for (var j = 0; j < blocks.length; j++) {
+              var bj = blocks[j];
+              bj.vy += g * dt;
+              bj.vx *= 0.996;
+              bj.x += bj.vx * dt;
+              bj.y += bj.vy * dt;
+              bj.angle += bj.va * dt;
+              bj.va *= 0.985;
+
+              // Fast cursor swipe kicks fallen blocks
+              var mdx = bj.x - mouseX;
+              var mdy = bj.y - mouseY;
+              var md = Math.hypot(mdx, mdy);
+              if (md < blockSize * 2.4 && md > 1 && pointerSpeed > 1.2) {
+                var kick = Math.min(pointerSpeed * 28, 420);
+                bj.vx += (mdx / md) * kick;
+                bj.vy += (mdy / md) * kick - 90;
+                bj.va += (Math.random() - 0.5) * 6;
+              }
+
+              if (bj.y + half > ground) {
+                bj.y = ground - half;
+                bj.vy = -bj.vy * 0.46;
+                bj.vx *= 0.86;
+                bj.va *= 0.82;
+                if (Math.abs(bj.vy) < 28) bj.vy = 0;
+              }
+              if (bj.y - half < topClear) {
+                bj.y = topClear + half;
+                bj.vy = Math.abs(bj.vy) * 0.5;
+              }
+              if (bj.x - half < 12) {
+                bj.x = 12 + half;
+                bj.vx = Math.abs(bj.vx) * 0.65;
+              } else if (bj.x + half > W - 12) {
+                bj.x = W - 12 - half;
+                bj.vx = -Math.abs(bj.vx) * 0.65;
+              }
+            }
+
+            // Lightweight circle-pair separation so blocks stack organically
+            var minDist = blockSize * 0.96;
+            var minDistSq = minDist * minDist;
+            for (var a = 0; a < blocks.length; a++) {
+              var ba = blocks[a];
+              for (var bIdx = a + 1; bIdx < blocks.length; bIdx++) {
+                var bb = blocks[bIdx];
+                var cx = bb.x - ba.x;
+                var cy = bb.y - ba.y;
+                var d2 = cx * cx + cy * cy;
+                if (d2 < minDistSq && d2 > 0.01) {
+                  var d = Math.sqrt(d2);
+                  var overlap = (minDist - d) * 0.5;
+                  var nx = cx / d;
+                  var ny = cy / d;
+                  ba.x -= nx * overlap;
+                  ba.y -= ny * overlap;
+                  bb.x += nx * overlap;
+                  bb.y += ny * overlap;
+                  // Elastic impulse along normal
+                  var rvx = bb.vx - ba.vx;
+                  var rvy = bb.vy - ba.vy;
+                  var velAlongNormal = rvx * nx + rvy * ny;
+                  if (velAlongNormal < 0) {
+                    var imp = velAlongNormal * 0.68;
+                    ba.vx += imp * nx;
+                    ba.vy += imp * ny;
+                    bb.vx -= imp * nx;
+                    bb.vy -= imp * ny;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Render crisp beveled pixel-blocks
+        var rad = Math.max(3, Math.round(blockSize * 0.2));
+        for (var k = 0; k < blocks.length; k++) {
+          var bk = blocks[k];
+          var tilt = 0;
+          if (!blocksShattered && !blocksReassembling && !reduced) {
+            var hdx = bk.x - mouseX;
+            var hdy = bk.y - mouseY;
+            var hd = Math.hypot(hdx, hdy);
+            if (hd < 110 && hd > 1) {
+              tilt = ((110 - hd) / 110) * 0.24 * (hdx > 0 ? 1 : -1);
+            }
+          }
+          ctx.save();
+          ctx.translate(bk.x, bk.y);
+          ctx.rotate(bk.angle + tilt);
+          ctx.fillStyle = bk.isAccent ? pal.accent : pal.primary;
+          ctx.strokeStyle = pal.blockStroke;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          if (ctx.roundRect) {
+            ctx.roundRect(-half, -half, blockSize, blockSize, rad);
+          } else {
+            ctx.rect(-half, -half, blockSize, blockSize);
+          }
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function renderOnce(now) {
+        var pal = palette();
+        ctx.clearRect(0, 0, W, H);
+        if (mode === "particles") stepAndDrawParticles(0.016, now * 0.001, pal);
+        else if (mode === "scanner") stepAndDrawScanner(0.016, now * 0.001, pal);
+        else stepAndDrawGravity(0.016, pal);
+      }
+
+      function triggerPrimaryAction() {
+        if (mode === "gravity") {
+          if (blocksShattered || blocksReassembling) {
+            playNfSfx("gravityReset");
+            blocksReassembling = true;
+          } else {
+            fireShockwave(W * 0.5, stageCenterY);
+          }
+        } else {
+          fireShockwave(W * 0.5, stageCenterY);
+        }
+        if (reduced) renderOnce(performance.now());
+      }
+
+      function setMode(next) {
+        if (MODES.indexOf(next) === -1) return;
+        mode = next;
+        try {
+          sessionStorage.setItem("nf_last_mode", mode);
+        } catch (e) {}
+        blocksShattered = false;
+        blocksReassembling = false;
+        rebuildCurrentMode();
+        syncChrome();
+        playNfSfx("mode");
+      }
+
+      syncChrome();
+      rebuildCurrentMode();
+
+      modeBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setMode(btn.getAttribute("data-mode-btn"));
+        });
+      });
+
+      actionBtns.forEach(function (btn) {
+        btn.addEventListener("click", triggerPrimaryAction);
+      });
+
+      if (audioBtn) {
+        audioBtn.addEventListener("click", function () {
+          sfxOn = !sfxOn;
+          try {
+            localStorage.setItem("sfx", sfxOn ? "on" : "off");
+          } catch (e) {}
+          syncChrome();
+          playNfSfx(sfxOn ? "enable" : "disable", true);
+        });
+      }
+
+      if (langBtn) {
+        langBtn.addEventListener("click", function () {
+          lang = lang === "en" ? "ru" : "en";
+          syncChrome();
+          playNfSfx("click");
+        });
+      }
+
+      if (themeBtn) {
+        themeBtn.addEventListener("click", function () {
+          var cur = isLightTheme() ? "light" : "dark";
+          var next = cur === "light" ? "dark" : "light";
+          document.documentElement.setAttribute("data-theme", next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch (e) {}
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute("content", next === "light" ? "#f4f5f6" : "#09090b");
+          }
+          playNfSfx("theme");
+          if (reduced) renderOnce(performance.now());
+        });
+      }
+
+      canvas.addEventListener("pointerdown", function (e) {
+        pointerMoved = true;
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        fireShockwave(e.clientX, e.clientY);
+      });
+
+      window.addEventListener(
+        "pointermove",
+        function (e) {
+          pointerMoved = true;
+          if (prevMouseX > -900) {
+            pointerSpeed = Math.hypot(e.clientX - prevMouseX, e.clientY - prevMouseY);
+          }
+          prevMouseX = mouseX = e.clientX;
+          prevMouseY = mouseY = e.clientY;
+        },
+        { passive: true }
+      );
+
+      window.addEventListener("keydown", function (e) {
+        if (e.key === "1") setMode("particles");
+        else if (e.key === "2") setMode("scanner");
+        else if (e.key === "3") setMode("gravity");
+        else if (e.key === "r" || e.key === "R") {
+          if (mode === "gravity" && blocksShattered) {
+            playNfSfx("gravityReset");
+            blocksReassembling = true;
+          }
+        }
+      });
+
+      window.addEventListener(
+        "resize",
+        function () {
+          rebuildCurrentMode();
+        },
+        { passive: true }
+      );
+
+      if (reduced) {
+        renderOnce(performance.now());
+      } else {
+        var lastNow = performance.now();
+        var loop = function (now) {
+          var dt = Math.min(Math.max((now - lastNow) / 1000, 0.001), 0.045);
+          lastNow = now;
+          pointerSpeed *= 0.85;
+          if (!document.hidden) {
+            var pal = palette();
+            ctx.clearRect(0, 0, W, H);
+            if (mode === "particles") stepAndDrawParticles(dt, now * 0.001, pal);
+            else if (mode === "scanner") stepAndDrawScanner(dt, now * 0.001, pal);
+            else stepAndDrawGravity(dt, pal);
+          }
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      }
+    })();
+  </script>
+</BaseLayout>

@@ -12,8 +12,10 @@ import { SectionLabel } from "@/components/ui/section-label";
 import { PROJECTS } from "@/data/projects";
 import { DEFAULT_GF_RATINGS } from "@/data/reviews";
 import { loadGreasyForkStats } from "@/lib/greasyfork";
+import { onFrame, onScrollFrame } from "@/lib/frame";
 import { useLang, useT } from "@/lib/store";
 import { setWorldCoreBoost, triggerWorldImpulse } from "@/lib/worldBridge";
+import { ScatterReady } from "@/components/ui/scatter-ready";
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -73,50 +75,50 @@ export function AboutSection({
 
   // Scroll-scrubbed word-by-word illumination without React scroll re-renders
   useLayoutEffect(() => {
-    const syncWords = () => {
-      const el = sectionRef.current;
-      const total = words.length;
-      if (!el || total === 0) return;
+    const total = words.length;
+    if (total === 0) return;
 
-      if (prefersReducedMotion) {
-        for (let i = 0; i < total; i++) {
-          const span = wordRefs.current[i];
-          if (span) span.style.opacity = "1";
-        }
-        return;
+    if (prefersReducedMotion) {
+      for (let i = 0; i < total; i++) {
+        const span = wordRefs.current[i];
+        if (span) span.style.opacity = "1";
       }
+      return;
+    }
 
+    let progress = 0;
+    let applied = -1;
+    const lastOpacity: number[] = [];
+
+    // Read phase: one measurement, before anything on the page writes styles.
+    const read = onScrollFrame("read", (s) => {
+      const el = sectionRef.current;
+      if (!el) return;
       const rect = el.getBoundingClientRect();
-      const vh = Math.max(window.innerHeight, 320);
-      const progress = clamp((vh * 0.85 - rect.top) / (vh * 0.58), 0, 1);
+      const vh = Math.max(s.vh, 320);
+      progress = clamp((vh * 0.85 - rect.top) / (vh * 0.58), 0, 1);
+    });
 
+    // Write phase: only the words whose opacity actually changed.
+    const stopWrite = onFrame("write", () => {
+      if (progress === applied) return;
+      applied = progress;
       for (let i = 0; i < total; i++) {
         const span = wordRefs.current[i];
         if (!span) continue;
         const start = (i / total) * 0.68;
         const end = start + 0.32;
         const lit = smoothstep(start, end, progress);
-        span.style.opacity = (0.2 + lit * 0.8).toFixed(3);
+        const q = Math.round((0.2 + lit * 0.8) * 1000);
+        if (q === lastOpacity[i]) continue;
+        lastOpacity[i] = q;
+        span.style.opacity = String(q / 1000);
       }
-    };
+    });
 
-    let ticking = false;
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(() => {
-          ticking = false;
-          syncWords();
-        });
-      }
-    };
-
-    syncWords();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      read.stop();
+      stopWrite();
     };
   }, [words, prefersReducedMotion]);
 
@@ -129,8 +131,7 @@ export function AboutSection({
   const handleColEnter = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (prefersReducedMotion) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const nx =
-      ((rect.left + rect.width / 2) / Math.max(window.innerWidth, 1)) * 2 - 1;
+    const nx = ((rect.left + rect.width / 2) / Math.max(window.innerWidth, 1)) * 2 - 1;
     const ny = -(
       ((rect.top + rect.height / 2) / Math.max(window.innerHeight, 1)) * 2 -
       1
@@ -150,6 +151,7 @@ export function AboutSection({
       aria-labelledby="about-title"
       className="relative flex min-h-[100svh] items-center py-24 lg:py-28"
     >
+      <ScatterReady />
       <div className="mx-auto w-full max-w-[1180px] px-5 sm:px-7">
         <div data-scatter-group="">
           <div data-scatter="up" data-scatter-order="0">
@@ -290,12 +292,7 @@ export function AboutSection({
             </div>
             <div className="font-display mb-2.5 text-4xl font-bold tracking-[-0.035em] tabular-nums text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)] sm:text-5xl lg:text-6xl">
               {totalStars > 0 ? (
-                <RollingNumber
-                  value={totalStars}
-                  active={inView}
-                  lang={lang}
-                  suffix=""
-                />
+                <RollingNumber value={totalStars} active={inView} lang={lang} suffix="" />
               ) : (
                 "—"
               )}

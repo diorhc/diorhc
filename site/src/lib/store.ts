@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { translations, type Lang } from "@/data/i18n";
+import { I18N_SCRIPT_ID, translations, type Lang, type Translations } from "@/data/i18n";
 import { withBase } from "@/lib/utils";
 
 export type Theme = "dark" | "light";
@@ -85,9 +85,23 @@ export function useLang(): Lang {
   return typeof document === "undefined" ? ssrLang : currentLang;
 }
 
-export function useT() {
-  const lang = useLang();
-  return translations[lang];
+// The client never bundles the dictionaries: the server inlines only this
+// page's language as JSON (BaseLayout), and the browser parses it once.
+// `import.meta.env.SSR` is a build-time constant, so the client build drops
+// the `translations` import entirely.
+let clientDict: Translations | null = null;
+
+function dictFor(lang: Lang): Translations {
+  if (import.meta.env.SSR) return translations[lang];
+  if (!clientDict) {
+    const el = document.getElementById(I18N_SCRIPT_ID);
+    clientDict = JSON.parse(el?.textContent || "{}") as Translations;
+  }
+  return clientDict;
+}
+
+export function useT(): Translations {
+  return dictFor(useLang());
 }
 
 type DocWithVT = Document & {
@@ -119,7 +133,7 @@ function applyThemeToDOM(theme: Theme, persist: boolean) {
     document.documentElement.setAttribute("data-theme", theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute("content", theme === "light" ? "#fafafa" : "#09090b");
+      meta.setAttribute("content", theme === "light" ? "#f4f5f6" : "#09090b");
     }
     if (persist) {
       try {
@@ -137,8 +151,7 @@ export async function toggleTheme(anchorEl?: HTMLElement | null) {
   if (typeof document === "undefined") return;
 
   const reduced =
-    window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   if (anchorEl) {
     const rect = anchorEl.getBoundingClientRect();
@@ -183,6 +196,8 @@ export function useTheme(): Theme {
 // ---------- Toast Store ----------
 let toastSeq = 0;
 let toasts: ToastItem[] = [];
+/** Stable server snapshot: a fresh [] per call makes React warn about loops. */
+const NO_TOASTS: ToastItem[] = [];
 const toastListeners = new Set<() => void>();
 
 export function showToast(message: string) {
@@ -203,6 +218,6 @@ export function useToasts(): ToastItem[] {
       return () => toastListeners.delete(cb);
     },
     () => toasts,
-    () => []
+    () => NO_TOASTS
   );
 }

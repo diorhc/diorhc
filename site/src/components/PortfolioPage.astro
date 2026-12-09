@@ -84,8 +84,8 @@ const builtAt = new Date().toISOString();
       totalStars={Object.values(stars).reduce((a, b) => a + b, 0)}
     />
     <ProjectsBento client:idle stars={stars} />
-    <SkillsGrid client:idle />
-    <ReviewsSection client:idle initialStats={gf} />
+    <SkillsGrid client:visible={{ rootMargin: "1200px" }} />
+    <ReviewsSection client:visible={{ rootMargin: "1200px" }} initialStats={gf} />
 
     <section
       id="contact"
@@ -93,12 +93,13 @@ const builtAt = new Date().toISOString();
       class="relative pt-20 pb-12 lg:pb-16"
     >
       <div class="mx-auto w-full max-w-[1180px] px-5 sm:px-7">
-        <ContactHeader client:idle />
-        <!-- Hydrates UI immediately with active language, while Three.js loads via dynamic import() on scroll -->
-        <VoxelGuestbook3D client:idle />
-        <ContactLinksAndFooter client:idle />
+        <ContactHeader client:visible={{ rootMargin: "1200px" }} />
+        <!-- Below the fold: JS loads ~1200px before the section scrolls into view. -->
+        <VoxelGuestbook3D client:visible={{ rootMargin: "1200px" }} />
+        <ContactLinksAndFooter client:visible={{ rootMargin: "1200px" }} />
       </div>
     </section>
   </main>
-  <SiteFooter client:idle builtAt={builtAt} />
+  <!-- Static: no interactivity, so no hydration. -->
+  <SiteFooter builtAt={builtAt} />
 </BaseLayout>

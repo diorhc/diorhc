@@ -196,15 +196,8 @@ export function setWorldAccentShift(shift: number): void {
   worldTelemetry.targetAccentShift = clamp(shift, -1, 1);
 }
 
-export function triggerWorldImpulse(
-  normX = 0,
-  normY = 0,
-  strength = 0.85
-): void {
+export function triggerWorldImpulse(normX = 0, normY = 0, strength = 0.85): void {
   worldTelemetry.impulseX = clamp(normX, -1, 1);
   worldTelemetry.impulseY = clamp(normY, -1, 1);
-  worldTelemetry.impulse = Math.max(
-    worldTelemetry.impulse,
-    clamp(strength, 0, 1)
-  );
+  worldTelemetry.impulse = Math.max(worldTelemetry.impulse, clamp(strength, 0, 1));
 }

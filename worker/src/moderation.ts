@@ -54,10 +54,22 @@ function chunks(message: string): string[] {
   return out;
 }
 
+// The "ху…" roots also sit inside ordinary words ("психуешь", "страхует"), so
+// they only count at the start of a word or right after a usual prefix.
+const HU_PREFIXES = ["", "а", "о", "об", "на", "ни", "по", "до", "за", "от", "при", "раз", "вы"];
+
+function hasRuRoot(word: string, root: string): boolean {
+  if (!root.startsWith("ху")) return word.includes(root);
+  for (let i = word.indexOf(root); i !== -1; i = word.indexOf(root, i + 1)) {
+    if (HU_PREFIXES.includes(word.slice(0, i))) return true;
+  }
+  return false;
+}
+
 export function isBlockedMessage(message: string): boolean {
   return chunks(message).some((chunk) => {
     const ru = compact(chunk, TO_CYRILLIC);
-    if (RU_ROOTS.some((root) => ru.includes(root))) return true;
+    if (RU_ROOTS.some((root) => hasRuRoot(ru, root))) return true;
     const en = compact(chunk, TO_LATIN);
     return EN_ROOTS.some((root) => en.includes(root));
   });

@@ -45,12 +45,24 @@ jobs:
         working-directory: site
         run: npm run check
 
+      - name: Lint site
+        working-directory: site
+        run: npm run lint
+
+      - name: Check formatting
+        working-directory: site
+        run: npm run format:check
+
       - name: Build site
         working-directory: site
         env:
           PUBLIC_GUESTBOOK_API_URL: ${{ vars.PUBLIC_GUESTBOOK_API_URL }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
+
+      - name: Check size budget
+        working-directory: site
+        run: npm run budget
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5.0.0
